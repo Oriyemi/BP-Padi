@@ -39,6 +39,13 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "5a75dc80-187b-4487-8c7d-9dcb09326b9b"
+      }
+    },
+    "owner": "oriyemis-team"
   }
 }
