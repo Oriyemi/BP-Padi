@@ -162,9 +162,7 @@ export default function LoginScreen() {
             {/* Forgot password */}
             <View style={styles.forgotPasswordRow}>
               <Pressable
-                onPress={() => {
-                  console.log('Forgot password selected');
-                }}
+                onPress={() => router.push('/forgot-password')}
               >
                 <Text style={styles.forgotPassword}>
                   Forgot password?
