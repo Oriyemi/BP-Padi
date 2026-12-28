@@ -16,7 +16,16 @@ export default function RootLayout() {
           },
           animation: 'fade',
         }}
-      />
+      >
+        <Stack.Screen name="index" />
+        <Stack.Screen name="onboarding" />
+        <Stack.Screen name="welcome" />
+        <Stack.Screen name="login" />
+        <Stack.Screen name="register" />
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="add-reading" />
+        <Stack.Screen name="add-medication" />
+      </Stack>
     </>
   );
 }
