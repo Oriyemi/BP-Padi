@@ -9,8 +9,10 @@ import {
   Pressable,
   ActivityIndicator,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LineChart } from 'react-native-chart-kit';
 
 import {
   Plus,
@@ -47,12 +49,16 @@ type ReadingResponse = {
   error?: string;
 };
 
+type ChartPeriod = 7 | 30;
+
 export default function HistoryScreen() {
   const router = useRouter();
+  const { width: screenWidth } = useWindowDimensions();
 
   const [readings, setReadings] = useState<Reading[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [chartPeriod, setChartPeriod] = useState<ChartPeriod>(7);
 
   const fetchReadings = useCallback(async () => {
     try {
@@ -117,6 +123,7 @@ export default function HistoryScreen() {
     }, [fetchReadings]),
   );
 
+  // Calculate reading averages.
   const averages = useMemo(() => {
     const now = Date.now();
 
@@ -164,6 +171,80 @@ export default function HistoryScreen() {
     };
   }, [readings]);
 
+  // Prepare readings for the trend chart.
+  const chartReadings = useMemo(() => {
+    const now = Date.now();
+    const cutoff =
+      now - chartPeriod * 24 * 60 * 60 * 1000;
+
+    return readings
+      .filter((reading) => {
+        const date = new Date(reading.measured_at).getTime();
+
+        return (
+          Number.isFinite(date) &&
+          date >= cutoff &&
+          date <= now
+        );
+      })
+      .sort(
+        (a, b) =>
+          new Date(a.measured_at).getTime() -
+          new Date(b.measured_at).getTime(),
+      );
+  }, [readings, chartPeriod]);
+
+  const chartData = useMemo(() => {
+    const labelInterval =
+      chartPeriod === 7
+        ? 1
+        : Math.max(1, Math.ceil(chartReadings.length / 6));
+
+    const labels = chartReadings.map((reading, index) => {
+      if (
+        index % labelInterval !== 0 &&
+        index !== chartReadings.length - 1
+      ) {
+        return '';
+      }
+
+      return new Date(
+        reading.measured_at,
+      ).toLocaleDateString('en-NG', {
+        day: 'numeric',
+        month: 'short',
+      });
+    });
+
+    return {
+      labels,
+      datasets: [
+        {
+          data: chartReadings.map((reading) =>
+            Number(reading.systolic),
+          ),
+          color: () => COLORS.primary,
+          strokeWidth: 3,
+        },
+        {
+          data: chartReadings.map((reading) =>
+            Number(reading.diastolic),
+          ),
+          color: () => COLORS.textSecondary,
+          strokeWidth: 3,
+        },
+      ],
+      legend: ['Systolic', 'Diastolic'],
+    };
+  }, [chartReadings, chartPeriod]);
+
+  const chartWidth = Math.max(
+    220,
+    screenWidth -
+      SCREEN_PADDING * 2 -
+      SPACING.md * 2,
+  );
+
   const formatDate = (value: string) => {
     const date = new Date(value);
 
@@ -201,7 +282,9 @@ export default function HistoryScreen() {
           </Text>
         </>
       ) : (
-        <Text style={styles.noAverage}>Not enough data</Text>
+        <Text style={styles.noAverage}>
+          Not enough data
+        </Text>
       )}
     </View>
   );
@@ -278,6 +361,169 @@ export default function HistoryScreen() {
           Averages are calculated from readings recorded within
           each period. They do not replace your doctor's assessment.
         </Text>
+
+        {/* BLOOD PRESSURE TREND CHART */}
+        <View style={styles.chartCard}>
+          <View style={styles.chartHeader}>
+            <View>
+              <Text style={styles.chartTitle}>
+                Blood pressure trends
+              </Text>
+
+              <Text style={styles.chartSubtitle}>
+                Track your readings over time
+              </Text>
+            </View>
+
+            <View style={styles.chartIcon}>
+              <Activity
+                size={21}
+                color={COLORS.primary}
+              />
+            </View>
+          </View>
+
+          {/* CHART PERIOD SELECTOR */}
+          <View style={styles.periodSelector}>
+            <Pressable
+              style={[
+                styles.periodButton,
+                chartPeriod === 7 &&
+                  styles.periodButtonActive,
+              ]}
+              onPress={() => setChartPeriod(7)}
+            >
+              <Text
+                style={[
+                  styles.periodButtonText,
+                  chartPeriod === 7 &&
+                    styles.periodButtonTextActive,
+                ]}
+              >
+                7 Days
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={[
+                styles.periodButton,
+                chartPeriod === 30 &&
+                  styles.periodButtonActive,
+              ]}
+              onPress={() => setChartPeriod(30)}
+            >
+              <Text
+                style={[
+                  styles.periodButtonText,
+                  chartPeriod === 30 &&
+                    styles.periodButtonTextActive,
+                ]}
+              >
+                30 Days
+              </Text>
+            </Pressable>
+          </View>
+
+          {!loading && chartReadings.length > 0 ? (
+            <>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+              >
+                <LineChart
+                  data={chartData}
+                  width={Math.max(
+                    chartWidth,
+                    chartReadings.length * 48,
+                  )}
+                  height={250}
+                  chartConfig={{
+                    backgroundColor: COLORS.surface,
+                    backgroundGradientFrom: COLORS.surface,
+                    backgroundGradientTo: COLORS.surface,
+                    decimalPlaces: 0,
+                    color: (opacity = 1) =>
+                      `rgba(100, 100, 100, ${opacity})`,
+                    labelColor: () => COLORS.textSecondary,
+                    propsForDots: {
+                      r: '4',
+                      strokeWidth: '2',
+                    },
+                    propsForBackgroundLines: {
+                      stroke: COLORS.border,
+                      strokeDasharray: '4 4',
+                    },
+                  }}
+                  bezier={false}
+                  withShadow={false}
+                  withDots={chartReadings.length <= 20}
+                  withInnerLines
+                  withOuterLines={false}
+                  withVerticalLines={false}
+                  withHorizontalLabels
+                  fromZero={false}
+                  segments={4}
+                  style={styles.chart}
+                />
+              </ScrollView>
+
+              <Text style={styles.chartReadingCount}>
+                {chartReadings.length} reading
+                {chartReadings.length === 1 ? '' : 's'} in the
+                last {chartPeriod} days
+              </Text>
+            </>
+          ) : (
+            <View style={styles.chartEmpty}>
+              <ChartNoAxesCombined
+                size={35}
+                color={COLORS.textSecondary}
+              />
+
+              <Text style={styles.chartEmptyTitle}>
+                No readings for this period
+              </Text>
+
+              <Text style={styles.chartEmptyDescription}>
+                Add a blood pressure reading to start seeing
+                your trends here.
+              </Text>
+            </View>
+          )}
+
+          {/* CHART LEGEND */}
+          <View style={styles.chartLegend}>
+            <View style={styles.legendItem}>
+              <View
+                style={[
+                  styles.legendLine,
+                  { backgroundColor: COLORS.primary },
+                ]}
+              />
+
+              <Text style={styles.legendText}>
+                Systolic
+              </Text>
+            </View>
+
+            <View style={styles.legendItem}>
+              <View
+                style={[
+                  styles.legendLine,
+                  { backgroundColor: COLORS.textSecondary },
+                ]}
+              />
+
+              <Text style={styles.legendText}>
+                Diastolic
+              </Text>
+            </View>
+          </View>
+
+          <Text style={styles.chartDisclaimer}>
+            Chart values are recorded measurements, not a diagnosis.
+          </Text>
+        </View>
 
         {/* LOADING */}
         {loading && (
@@ -620,6 +866,136 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     marginTop: SPACING.sm,
     marginBottom: SPACING.md,
+  },
+
+  chartCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    marginBottom: SPACING.lg,
+  },
+
+  chartHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+
+  chartTitle: {
+    fontSize: TYPOGRAPHY.sizes.lg,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+
+  chartSubtitle: {
+    fontSize: TYPOGRAPHY.sizes.xs,
+    color: COLORS.textSecondary,
+    marginTop: SPACING.xs,
+  },
+
+  chartIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.muted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  periodSelector: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.background,
+    borderRadius: RADIUS.md,
+    padding: 4,
+    marginTop: SPACING.lg,
+    marginBottom: SPACING.sm,
+  },
+
+  periodButton: {
+    flex: 1,
+    minHeight: 42,
+    borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  periodButtonActive: {
+    backgroundColor: COLORS.primary,
+  },
+
+  periodButtonText: {
+    fontSize: TYPOGRAPHY.sizes.sm,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+
+  periodButtonTextActive: {
+    color: COLORS.surface,
+  },
+
+  chart: {
+    borderRadius: RADIUS.md,
+    marginTop: SPACING.sm,
+  },
+
+  chartReadingCount: {
+    fontSize: TYPOGRAPHY.sizes.xs,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    marginTop: SPACING.sm,
+  },
+
+  chartEmpty: {
+    minHeight: 210,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: SPACING.lg,
+  },
+
+  chartEmptyTitle: {
+    fontSize: TYPOGRAPHY.sizes.md,
+    fontWeight: '700',
+    color: COLORS.text,
+    marginTop: SPACING.md,
+  },
+
+  chartEmptyDescription: {
+    fontSize: TYPOGRAPHY.sizes.sm,
+    color: COLORS.textSecondary,
+    lineHeight: 21,
+    textAlign: 'center',
+    marginTop: SPACING.sm,
+  },
+
+  chartLegend: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: SPACING.xl,
+    marginTop: SPACING.md,
+  },
+
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
+
+  legendLine: {
+    width: 19,
+    height: 4,
+    borderRadius: 2,
+  },
+
+  legendText: {
+    fontSize: TYPOGRAPHY.sizes.xs,
+    color: COLORS.textSecondary,
+  },
+
+  chartDisclaimer: {
+    fontSize: 11,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    marginTop: SPACING.md,
   },
 
   stateCard: {
