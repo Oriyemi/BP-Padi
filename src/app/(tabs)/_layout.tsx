@@ -3,7 +3,8 @@ import { Tabs } from 'expo-router';
 import {
   House,
   ChartNoAxesCombined,
-  Bell,
+  Pill,
+  UsersRound,
   Settings,
 } from 'lucide-react-native';
 
@@ -14,10 +15,8 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-
         tabBarActiveTintColor: COLORS.primary,
         tabBarInactiveTintColor: COLORS.textSecondary,
-
         tabBarStyle: {
           backgroundColor: COLORS.surface,
           borderTopColor: COLORS.muted,
@@ -27,12 +26,10 @@ export default function TabsLayout() {
           paddingBottom: 8,
           elevation: 0,
         },
-
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: '600',
         },
-
         tabBarHideOnKeyboard: true,
       }}
     >
@@ -57,11 +54,21 @@ export default function TabsLayout() {
       />
 
       <Tabs.Screen
-        name="reminders"
+        name="medicines"
         options={{
-          title: 'Reminders',
+          title: 'Medicines',
           tabBarIcon: ({ color, size }) => (
-            <Bell color={color} size={size} />
+            <Pill color={color} size={size} />
+          ),
+        }}
+      />
+
+      <Tabs.Screen
+        name="family"
+        options={{
+          title: 'Family',
+          tabBarIcon: ({ color, size }) => (
+            <UsersRound color={color} size={size} />
           ),
         }}
       />

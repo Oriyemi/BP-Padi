@@ -19,6 +19,7 @@ Notifications.setNotificationHandler({
     shouldSetBadge: true,
   }),
 });
+
 export default function RootLayout() {
   const router = useRouter();
   const lastHandledResponse = useRef<string | null>(null);
@@ -107,7 +108,9 @@ export default function RootLayout() {
         <Stack.Screen name="register" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="add-reading" />
+        <Stack.Screen name="edit-reading" />
         <Stack.Screen name="add-medication" />
+        <Stack.Screen name="family-invite" />
       </Stack>
     </>
   );

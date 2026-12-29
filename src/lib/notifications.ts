@@ -33,10 +33,13 @@ export async function requestNotificationPermissions(): Promise<boolean> {
     }
 
     const permission = await Notifications.getPermissionsAsync();
+
     let status = permission.status;
 
     if (status !== 'granted') {
-      const requested = await Notifications.requestPermissionsAsync();
+      const requested =
+        await Notifications.requestPermissionsAsync();
+
       status = requested.status;
     }
 
@@ -64,7 +67,8 @@ export async function scheduleDailyReminder(
       throw new Error('Invalid reminder time.');
     }
 
-    const hasPermission = await requestNotificationPermissions();
+    const hasPermission =
+      await requestNotificationPermissions();
 
     if (!hasPermission) return null;
 
@@ -77,18 +81,19 @@ export async function scheduleDailyReminder(
         : {}),
     };
 
-    const identifier = await Notifications.scheduleNotificationAsync({
-      content: {
-        title: options.title,
-        body: options.body,
-        sound: 'default',
-        data: {
-          route: options.route ?? '/(tabs)',
-          ...options.data,
+    const identifier =
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: options.title,
+          body: options.body,
+          sound: 'default',
+          data: {
+            route: options.route ?? '/(tabs)',
+            ...options.data,
+          },
         },
-      },
-      trigger,
-    });
+        trigger,
+      });
 
     return identifier;
   } catch (error) {
@@ -103,8 +108,8 @@ export async function scheduleMedicationReminder(
   minute: number,
 ): Promise<string | null> {
   return scheduleDailyReminder({
-    title: 'Time for your medication',
-    body: `It's time to take your ${medicationName}.`,
+    title: 'BP-Padi medication reminder',
+    body: 'It is time for your scheduled medication. Follow your prescribed instructions.',
     hour,
     minute,
     route: '/(tabs)',
@@ -120,7 +125,7 @@ export async function scheduleBloodPressureReminder(
   minute: number,
 ): Promise<string | null> {
   return scheduleDailyReminder({
-    title: 'BP-Padi Reminder',
+    title: 'BP-Padi reminder',
     body: 'It is time to check and record your blood pressure.',
     hour,
     minute,
@@ -135,7 +140,9 @@ export async function cancelReminder(
   notificationId: string,
 ): Promise<void> {
   try {
-    await Notifications.cancelScheduledNotificationAsync(notificationId);
+    await Notifications.cancelScheduledNotificationAsync(
+      notificationId,
+    );
   } catch (error) {
     console.error('Could not cancel reminder:', error);
   }
@@ -160,9 +167,12 @@ export async function getScheduledReminders() {
 
 export async function getExpoPushToken(): Promise<string | null> {
   try {
-    if (!Device.isDevice || Platform.OS === 'web') return null;
+    if (!Device.isDevice || Platform.OS === 'web') {
+      return null;
+    }
 
-    const hasPermission = await requestNotificationPermissions();
+    const hasPermission =
+      await requestNotificationPermissions();
 
     if (!hasPermission) return null;
 

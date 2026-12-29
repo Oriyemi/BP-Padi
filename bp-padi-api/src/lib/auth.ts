@@ -15,7 +15,7 @@ if (!resendApiKey || !emailFrom) {
   throw new Error('Resend environment variables are missing');
 }
 
-const pool = new Pool({
+export const pool = new Pool({
   connectionString: databaseUrl,
   ssl: { rejectUnauthorized: false },
 });

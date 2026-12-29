@@ -1,6 +1,10 @@
 
 import { useCallback, useMemo, useState } from 'react';
-import { useFocusEffect, useRouter } from 'expo-router';
+import {
+  useFocusEffect,
+  useRouter,
+  type Href,
+} from 'expo-router';
 import {
   View,
   Text,
@@ -10,6 +14,7 @@ import {
   ActivityIndicator,
   Platform,
   useWindowDimensions,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LineChart } from 'react-native-chart-kit';
@@ -22,6 +27,8 @@ import {
   Activity,
   HeartPulse,
   RefreshCw,
+  Trash2,
+  Pencil,
 } from 'lucide-react-native';
 
 import {
@@ -78,20 +85,13 @@ export default function HistoryScreen() {
           ? null
           : await authClient.getCookie();
 
-      const response = await fetch(
-        `${baseURL}/api/readings`,
-        {
-          method: 'GET',
-          headers: cookie
-            ? { Cookie: cookie }
-            : {},
-          credentials:
-            Platform.OS === 'web' ? 'include' : 'omit',
-        },
-      );
+      const response = await fetch(`${baseURL}/api/readings`, {
+        method: 'GET',
+        headers: cookie ? { Cookie: cookie } : {},
+        credentials: Platform.OS === 'web' ? 'include' : 'omit',
+      });
 
-      const result =
-        (await response.json()) as ReadingResponse;
+      const result = (await response.json()) as ReadingResponse;
 
       if (!response.ok) {
         throw new Error(
@@ -100,9 +100,7 @@ export default function HistoryScreen() {
       }
 
       setReadings(
-        Array.isArray(result.readings)
-          ? result.readings
-          : [],
+        Array.isArray(result.readings) ? result.readings : [],
       );
     } catch (err) {
       console.error('History fetch error:', err);
@@ -122,6 +120,92 @@ export default function HistoryScreen() {
       void fetchReadings();
     }, [fetchReadings]),
   );
+
+  // Navigate to the edit-reading screen.
+  const handleEditReading = (reading: Reading) => {
+  const editRoute = {
+    pathname: '/edit-reading',
+    params: {
+      id: reading.id,
+      systolic: String(reading.systolic),
+      diastolic: String(reading.diastolic),
+      pulse: reading.pulse?.toString() ?? '',
+      notes: reading.notes ?? '',
+      measuredAt: reading.measured_at,
+    },
+  } as unknown as Href;
+
+  router.push(editRoute);
+};
+
+  // Delete a reading.
+  const handleDeleteReading = (readingId: string) => {
+    Alert.alert(
+      'Delete reading?',
+      'Are you sure you want to delete this blood pressure reading? This action cannot be undone.',
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
+        },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const baseURL =
+                Platform.OS === 'web'
+                  ? 'http://localhost:3000'
+                  : process.env.EXPO_PUBLIC_API_URL;
+
+              if (!baseURL) {
+                throw new Error('Backend API URL is missing.');
+              }
+
+              const cookie =
+                Platform.OS === 'web'
+                  ? null
+                  : await authClient.getCookie();
+
+              const response = await fetch(
+                `${baseURL}/api/readings/${readingId}`,
+                {
+                  method: 'DELETE',
+                  headers: cookie ? { Cookie: cookie } : {},
+                  credentials:
+                    Platform.OS === 'web' ? 'include' : 'omit',
+                },
+              );
+
+              const result = await response.json();
+
+              if (!response.ok) {
+                throw new Error(
+                  result.error || 'Could not delete reading.',
+                );
+              }
+
+              setReadings((current) =>
+                current.filter((reading) => reading.id !== readingId),
+              );
+
+              Alert.alert(
+                'Deleted',
+                'Your reading has been deleted successfully.',
+              );
+            } catch (err) {
+              Alert.alert(
+                'Delete failed',
+                err instanceof Error
+                  ? err.message
+                  : 'Something went wrong.',
+              );
+            }
+          },
+        },
+      ],
+    );
+  };
 
   // Calculate reading averages.
   const averages = useMemo(() => {
@@ -208,12 +292,13 @@ export default function HistoryScreen() {
         return '';
       }
 
-      return new Date(
-        reading.measured_at,
-      ).toLocaleDateString('en-NG', {
-        day: 'numeric',
-        month: 'short',
-      });
+      return new Date(reading.measured_at).toLocaleDateString(
+        'en-NG',
+        {
+          day: 'numeric',
+          month: 'short',
+        },
+      );
     });
 
     return {
@@ -234,7 +319,6 @@ export default function HistoryScreen() {
           strokeWidth: 3,
         },
       ],
-      legend: ['Systolic', 'Diastolic'],
     };
   }, [chartReadings, chartPeriod]);
 
@@ -282,9 +366,7 @@ export default function HistoryScreen() {
           </Text>
         </>
       ) : (
-        <Text style={styles.noAverage}>
-          Not enough data
-        </Text>
+        <Text style={styles.noAverage}>Not enough data</Text>
       )}
     </View>
   );
@@ -677,6 +759,39 @@ export default function HistoryScreen() {
                       Note: {reading.notes}
                     </Text>
                   )}
+
+                  {/* EDIT AND DELETE ACTIONS */}
+                  <View style={styles.readingActions}>
+                    <Pressable
+                      style={styles.editReadingButton}
+                      onPress={() => handleEditReading(reading)}
+                    >
+                      <Pencil
+                        size={17}
+                        color={COLORS.primary}
+                      />
+
+                      <Text style={styles.editReadingText}>
+                        Edit reading
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      style={styles.deleteReadingButton}
+                      onPress={() =>
+                        handleDeleteReading(reading.id)
+                      }
+                    >
+                      <Trash2
+                        size={17}
+                        color="#D64545"
+                      />
+
+                      <Text style={styles.deleteReadingText}>
+                        Delete reading
+                      </Text>
+                    </Pressable>
+                  </View>
                 </View>
               ))}
             </>
@@ -1171,6 +1286,48 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     lineHeight: 20,
     marginTop: SPACING.md,
+  },
+
+  readingActions: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+    marginTop: SPACING.md,
+  },
+
+  editReadingButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.sm,
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    borderRadius: RADIUS.md,
+  },
+
+  editReadingText: {
+    fontSize: TYPOGRAPHY.sizes.sm,
+    fontWeight: '600',
+    color: COLORS.primary,
+  },
+
+  deleteReadingButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.sm,
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: '#D64545',
+    borderRadius: RADIUS.md,
+  },
+
+  deleteReadingText: {
+    fontSize: TYPOGRAPHY.sizes.sm,
+    fontWeight: '600',
+    color: '#D64545',
   },
 
   infoCard: {
