@@ -30,6 +30,7 @@ import {
 } from '../theme';
 
 import PrimaryButton from '../components/PrimaryButton';
+import { authClient } from '../lib/auth-client';
 
 export default function AddReadingScreen() {
   const router = useRouter();
@@ -38,8 +39,11 @@ export default function AddReadingScreen() {
   const [diastolic, setDiastolic] = useState('');
   const [pulse, setPulse] = useState('');
   const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (saving) return;
+
     if (!systolic.trim() || !diastolic.trim()) {
       Alert.alert(
         'Missing information',
@@ -64,8 +68,10 @@ export default function AddReadingScreen() {
       return;
     }
 
+    let pulseValue: number | null = null;
+
     if (pulse.trim()) {
-      const pulseValue = Number(pulse);
+      pulseValue = Number(pulse);
 
       if (!Number.isInteger(pulseValue) || pulseValue <= 0) {
         Alert.alert(
@@ -76,10 +82,76 @@ export default function AddReadingScreen() {
       }
     }
 
-    Alert.alert(
-      'Reading ready',
-      'Your reading form is complete. We will connect it to storage next.',
-    );
+    setSaving(true);
+
+    try {
+      const apiBaseUrl =
+        Platform.OS === 'web'
+          ? 'http://localhost:3000'
+          : process.env.EXPO_PUBLIC_API_URL;
+
+      if (!apiBaseUrl) {
+        throw new Error('The backend API URL is not configured.');
+      }
+
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+
+      if (Platform.OS !== 'web') {
+        const cookie = await authClient.getCookie();
+
+        if (cookie) {
+          headers.Cookie = cookie;
+        }
+      }
+
+      const response = await fetch(
+        `${apiBaseUrl}/api/readings`,
+        {
+          method: 'POST',
+          headers,
+          credentials:
+            Platform.OS === 'web' ? 'include' : 'omit',
+          body: JSON.stringify({
+            systolic: systolicValue,
+            diastolic: diastolicValue,
+            pulse: pulseValue,
+            notes: notes.trim() || null,
+          }),
+        },
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.error || 'Could not save your reading.',
+        );
+      }
+
+      Alert.alert(
+        'Reading saved',
+        'Your blood pressure reading has been saved successfully.',
+        [
+          {
+            text: 'OK',
+            onPress: () => router.back(),
+          },
+        ],
+      );
+    } catch (error) {
+      console.error('Save reading error:', error);
+
+      Alert.alert(
+        'Unable to save reading',
+        error instanceof Error
+          ? error.message
+          : 'Something went wrong. Please try again.',
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -121,7 +193,6 @@ export default function AddReadingScreen() {
             </Text>
           </View>
 
-          {/* Blood pressure inputs */}
           <View style={styles.readingCard}>
             <Text style={styles.cardTitle}>
               Blood pressure
@@ -174,7 +245,6 @@ export default function AddReadingScreen() {
             </View>
           </View>
 
-          {/* Pulse */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>
               Pulse rate
@@ -201,7 +271,6 @@ export default function AddReadingScreen() {
             </View>
           </View>
 
-          {/* Notes */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>
               Additional notes
@@ -223,7 +292,6 @@ export default function AddReadingScreen() {
             />
           </View>
 
-          {/* Information */}
           <View style={styles.infoCard}>
             <Info size={19} color={COLORS.primary} />
 
@@ -235,7 +303,7 @@ export default function AddReadingScreen() {
           </View>
 
           <PrimaryButton
-            title="Save reading"
+            title={saving ? 'Saving...' : 'Save reading'}
             onPress={handleSave}
           />
 

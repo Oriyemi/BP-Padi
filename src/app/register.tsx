@@ -9,6 +9,7 @@ import {
   Pressable,
   KeyboardAvoidingView,
   Platform,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -37,6 +38,10 @@ import { authClient } from "../lib/auth-client";
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const { height, width } = useWindowDimensions();
+
+  const compact = height < 760;
+  const wideScreen = width >= 600;
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -124,7 +129,7 @@ export default function RegisterScreen() {
       setConfirmPassword("");
 
       showMessage(
-        "Your account has been created! Please check your email and click the verification link before signing in.",
+        "Your account has been created. Check your email to verify your address before signing in.",
         "success",
       );
     } catch (error) {
@@ -141,6 +146,63 @@ export default function RegisterScreen() {
     }
   };
 
+  const renderInput = (
+    label: string,
+    placeholder: string,
+    value: string,
+    onChangeText: (value: string) => void,
+    icon: React.ReactNode,
+    options: {
+      secure?: boolean;
+      visible?: boolean;
+      toggleVisibility?: () => void;
+      keyboardType?: "default" | "email-address";
+      autoCapitalize?: "none" | "words";
+      returnKeyType?: "next" | "done";
+      autoComplete?: "name" | "email" | "new-password";
+    } = {},
+  ) => (
+    <View style={styles.inputGroup}>
+      <Text style={styles.label}>{label}</Text>
+
+      <View style={styles.inputContainer}>
+        {icon}
+
+        <TextInput
+          style={styles.input}
+          placeholder={placeholder}
+          placeholderTextColor={COLORS.textSecondary}
+          value={value}
+          onChangeText={onChangeText}
+          secureTextEntry={options.secure && !options.visible}
+          keyboardType={options.keyboardType || "default"}
+          autoCapitalize={options.autoCapitalize || "none"}
+          autoCorrect={false}
+          autoComplete={options.autoComplete}
+          returnKeyType={options.returnKeyType || "next"}
+          selectionColor={COLORS.primary}
+        />
+
+        {options.toggleVisibility && (
+          <Pressable
+            onPress={options.toggleVisibility}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={
+              options.visible ? "Hide password" : "Show password"
+            }
+          >
+            {options.visible ? (
+              <EyeOff size={18} color={COLORS.textSecondary} />
+            ) : (
+              <Eye size={18} color={COLORS.textSecondary} />
+            )}
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView
@@ -150,219 +212,189 @@ export default function RegisterScreen() {
         <ScrollView
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            compact && styles.compactContent,
+          ]}
         >
-          {/* Header */}
-          <View style={styles.header}>
-            <Pressable onPress={() => router.back()} style={styles.backButton}>
-              <ArrowLeft size={22} color={COLORS.text} />
-            </Pressable>
+          <View
+            style={[
+              styles.content,
+              wideScreen && styles.wideContent,
+            ]}
+          >
+            {/* Header */}
+            <View style={styles.header}>
+              <Pressable
+                onPress={() => router.back()}
+                style={styles.backButton}
+                accessibilityRole="button"
+                accessibilityLabel="Go back"
+              >
+                <ArrowLeft size={20} color={COLORS.text} />
+              </Pressable>
 
-            <View style={styles.brand}>
-              <View style={styles.brandIcon}>
-                <HeartPulse size={20} color={COLORS.primary} />
-              </View>
-
-              <Text style={styles.brandName}>BP-Padi</Text>
-            </View>
-          </View>
-
-          {/* Introduction */}
-          <View style={styles.intro}>
-            <Text style={styles.eyebrow}>GET STARTED</Text>
-
-            <Text style={styles.title}>Create your account</Text>
-
-            <Text style={styles.subtitle}>
-              Join BP-Padi and take a more active role in managing your blood
-              pressure and health.
-            </Text>
-          </View>
-
-          {/* Form */}
-          <View style={styles.form}>
-            {/* Full name */}
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Full name</Text>
-
-              <View style={styles.inputContainer}>
-                <UserRound size={19} color={COLORS.textSecondary} />
-
-                <TextInput
-                  style={styles.input}
-                  placeholder="Enter your full name"
-                  placeholderTextColor={COLORS.textSecondary}
-                  value={fullName}
-                  onChangeText={setFullName}
-                  autoCapitalize="words"
-                  autoCorrect={false}
-                  returnKeyType="next"
-                />
+              <View style={styles.brand}>
+                <View style={styles.brandIcon}>
+                  <HeartPulse size={19} color={COLORS.primary} />
+                </View>
+                <Text style={styles.brandName}>BP-Padi</Text>
               </View>
             </View>
 
-            {/* Email */}
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Email address</Text>
+            {/* Introduction */}
+            <View
+              style={[
+                styles.intro,
+                compact && styles.compactIntro,
+              ]}
+            >
+              <Text style={styles.eyebrow}>GET STARTED</Text>
 
-              <View style={styles.inputContainer}>
-                <Mail size={19} color={COLORS.textSecondary} />
+              <Text style={styles.title}>Create your account</Text>
 
-                <TextInput
-                  style={styles.input}
-                  placeholder="Enter your email address"
-                  placeholderTextColor={COLORS.textSecondary}
-                  value={email}
-                  onChangeText={setEmail}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  returnKeyType="next"
-                />
-              </View>
+              <Text style={styles.subtitle}>
+                Take a more active role in managing your blood pressure
+                and everyday health.
+              </Text>
             </View>
 
-            {/* Password */}
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Password</Text>
+            {/* Registration fields */}
+            <View style={styles.form}>
+              {renderInput(
+                "Full name",
+                "Enter your full name",
+                fullName,
+                setFullName,
+                <UserRound size={18} color={COLORS.textSecondary} />,
+                {
+                  autoCapitalize: "words",
+                  autoComplete: "name",
+                },
+              )}
 
-              <View style={styles.inputContainer}>
-                <LockKeyhole size={19} color={COLORS.textSecondary} />
+              {renderInput(
+                "Email address",
+                "Enter your email address",
+                email,
+                setEmail,
+                <Mail size={18} color={COLORS.textSecondary} />,
+                {
+                  keyboardType: "email-address",
+                  autoComplete: "email",
+                },
+              )}
 
-                <TextInput
-                  style={styles.input}
-                  placeholder="Create a password"
-                  placeholderTextColor={COLORS.textSecondary}
-                  value={password}
-                  onChangeText={setPassword}
-                  secureTextEntry={!showPassword}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  returnKeyType="next"
-                />
+              {renderInput(
+                "Password",
+                "Create a password",
+                password,
+                setPassword,
+                <LockKeyhole size={18} color={COLORS.textSecondary} />,
+                {
+                  secure: true,
+                  visible: showPassword,
+                  toggleVisibility: () =>
+                    setShowPassword(!showPassword),
+                  autoComplete: "new-password",
+                },
+              )}
 
-                <Pressable
-                  onPress={() => setShowPassword(!showPassword)}
-                  hitSlop={10}
-                >
-                  {showPassword ? (
-                    <EyeOff size={19} color={COLORS.textSecondary} />
-                  ) : (
-                    <Eye size={19} color={COLORS.textSecondary} />
-                  )}
-                </Pressable>
-              </View>
+              {renderInput(
+                "Confirm password",
+                "Re-enter your password",
+                confirmPassword,
+                setConfirmPassword,
+                <LockKeyhole size={18} color={COLORS.textSecondary} />,
+                {
+                  secure: true,
+                  visible: showConfirmPassword,
+                  toggleVisibility: () =>
+                    setShowConfirmPassword(!showConfirmPassword),
+                  autoComplete: "new-password",
+                  returnKeyType: "done",
+                },
+              )}
 
               <Text style={styles.helperText}>
-                Use at least 8 characters.
+                Your password must contain at least 8 characters.
               </Text>
-            </View>
 
-            {/* Confirm password */}
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Confirm password</Text>
-
-              <View style={styles.inputContainer}>
-                <LockKeyhole size={19} color={COLORS.textSecondary} />
-
-                <TextInput
-                  style={styles.input}
-                  placeholder="Re-enter your password"
-                  placeholderTextColor={COLORS.textSecondary}
-                  value={confirmPassword}
-                  onChangeText={setConfirmPassword}
-                  secureTextEntry={!showConfirmPassword}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  returnKeyType="done"
-                />
-
-                <Pressable
-                  onPress={() =>
-                    setShowConfirmPassword(!showConfirmPassword)
-                  }
-                  hitSlop={10}
+              {/* Terms */}
+              <Pressable
+                style={styles.termsRow}
+                onPress={() => setAcceptedTerms(!acceptedTerms)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: acceptedTerms }}
+              >
+                <View
+                  style={[
+                    styles.checkbox,
+                    acceptedTerms && styles.checkboxChecked,
+                  ]}
                 >
-                  {showConfirmPassword ? (
-                    <EyeOff size={19} color={COLORS.textSecondary} />
-                  ) : (
-                    <Eye size={19} color={COLORS.textSecondary} />
+                  {acceptedTerms && (
+                    <Check size={13} color={COLORS.surface} />
                   )}
+                </View>
+
+                <Text style={styles.termsText}>
+                  I agree to the{" "}
+                  <Text style={styles.termsLink}>Terms of Service</Text>
+                  {" "}and{" "}
+                  <Text style={styles.termsLink}>Privacy Policy</Text>.
+                </Text>
+              </Pressable>
+
+              {/* Feedback */}
+              {statusMessage ? (
+                <View
+                  style={[
+                    styles.messageContainer,
+                    statusType === "success"
+                      ? styles.successMessage
+                      : styles.errorMessage,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.messageText,
+                      statusType === "success"
+                        ? styles.successText
+                        : styles.errorText,
+                    ]}
+                  >
+                    {statusMessage}
+                  </Text>
+                </View>
+              ) : null}
+
+              {/* Submit */}
+              <PrimaryButton
+                title={
+                  isSubmitting ? "Creating account..." : "Create account"
+                }
+                onPress={handleRegister}
+              />
+
+              {/* Sign in */}
+              <View style={styles.signInRow}>
+                <Text style={styles.signInText}>
+                  Already have an account?
+                </Text>
+
+                <Pressable onPress={() => router.push("/login")}>
+                  <Text style={styles.signInLink}>Sign in</Text>
                 </Pressable>
               </View>
             </View>
 
-            {/* Terms */}
-            <Pressable
-              style={styles.termsRow}
-              onPress={() => setAcceptedTerms(!acceptedTerms)}
-            >
-              <View
-                style={[
-                  styles.checkbox,
-                  acceptedTerms && styles.checkboxChecked,
-                ]}
-              >
-                {acceptedTerms && (
-                  <Check size={14} color={COLORS.surface} />
-                )}
-              </View>
-
-              <Text style={styles.termsText}>
-                I agree to the{" "}
-                <Text style={styles.termsLink}>Terms of Service</Text> and{" "}
-                <Text style={styles.termsLink}>Privacy Policy</Text>.
+            <View style={styles.bottomNote}>
+              <HeartPulse size={15} color={COLORS.primary} />
+              <Text style={styles.bottomNoteText}>
+                Your health journey, better together.
               </Text>
-            </Pressable>
-
-            {/* Registration feedback */}
-            {statusMessage ? (
-              <View
-                style={[
-                  styles.messageContainer,
-                  statusType === "success"
-                    ? styles.successMessage
-                    : styles.errorMessage,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.messageText,
-                    statusType === "success"
-                      ? styles.successText
-                      : styles.errorText,
-                  ]}
-                >
-                  {statusMessage}
-                </Text>
-              </View>
-            ) : null}
-
-            {/* Submit */}
-            <PrimaryButton
-              title={isSubmitting ? "Creating account..." : "Create account"}
-              onPress={handleRegister}
-            />
-
-            {/* Sign in */}
-            <View style={styles.signInRow}>
-              <Text style={styles.signInText}>
-                Already have an account?
-              </Text>
-
-              <Pressable onPress={() => router.push("/login")}>
-                <Text style={styles.signInLink}>Sign in</Text>
-              </Pressable>
             </View>
-          </View>
-
-          {/* Footer */}
-          <View style={styles.footer}>
-            <HeartPulse size={16} color={COLORS.primary} />
-
-            <Text style={styles.footerText}>
-              Your health journey, better together.
-            </Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -383,19 +415,37 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: SCREEN_PADDING,
-    paddingBottom: SPACING.xl,
+    paddingTop: 4,
+    paddingBottom: 12,
+  },
+
+  compactContent: {
+    paddingTop: 0,
+    paddingBottom: 6,
+  },
+
+  content: {
+    width: "100%",
+    maxWidth: 480,
+    alignSelf: "center",
+    flexGrow: 1,
+  },
+
+  wideContent: {
+    maxWidth: 440,
   },
 
   header: {
+    height: 44,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: SPACING.md,
+    marginBottom: 12,
   },
 
   backButton: {
-    width: 42,
-    height: 42,
+    width: 38,
+    height: 38,
     borderRadius: RADIUS.full,
     backgroundColor: COLORS.muted,
     alignItems: "center",
@@ -405,12 +455,12 @@ const styles = StyleSheet.create({
   brand: {
     flexDirection: "row",
     alignItems: "center",
-    gap: SPACING.sm,
+    gap: 8,
   },
 
   brandIcon: {
-    width: 34,
-    height: 34,
+    width: 32,
+    height: 32,
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.muted,
     alignItems: "center",
@@ -424,37 +474,42 @@ const styles = StyleSheet.create({
   },
 
   intro: {
-    marginTop: SPACING.xl,
-    marginBottom: SPACING.xl,
+    marginTop: 8,
+    marginBottom: 18,
+  },
+
+  compactIntro: {
+    marginTop: 2,
+    marginBottom: 12,
   },
 
   eyebrow: {
     color: COLORS.primary,
     fontSize: TYPOGRAPHY.sizes.xs,
     fontWeight: "700",
-    letterSpacing: 1.5,
-    marginBottom: SPACING.sm,
+    letterSpacing: 1.4,
+    marginBottom: 5,
   },
 
   title: {
     fontSize: TYPOGRAPHY.sizes.xxl,
     fontWeight: "700",
     color: COLORS.text,
-    marginBottom: SPACING.sm,
+    marginBottom: 5,
   },
 
   subtitle: {
-    fontSize: TYPOGRAPHY.sizes.md,
-    lineHeight: 24,
+    fontSize: TYPOGRAPHY.sizes.sm,
+    lineHeight: 21,
     color: COLORS.textSecondary,
   },
 
   form: {
-    gap: SPACING.lg,
+    gap: 12,
   },
 
   inputGroup: {
-    gap: SPACING.sm,
+    gap: 5,
   },
 
   label: {
@@ -464,11 +519,11 @@ const styles = StyleSheet.create({
   },
 
   inputContainer: {
-    height: 56,
+    height: 49,
     flexDirection: "row",
     alignItems: "center",
-    gap: SPACING.sm,
-    paddingHorizontal: SPACING.md,
+    gap: 10,
+    paddingHorizontal: 13,
     backgroundColor: COLORS.muted,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -480,28 +535,30 @@ const styles = StyleSheet.create({
     height: "100%",
     fontSize: TYPOGRAPHY.sizes.sm,
     color: COLORS.text,
+    paddingVertical: 0,
   },
 
   helperText: {
     fontSize: TYPOGRAPHY.sizes.xs,
     color: COLORS.textSecondary,
+    marginTop: -5,
   },
 
   termsRow: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: SPACING.sm,
+    alignItems: "center",
+    gap: 9,
+    marginTop: 1,
   },
 
   checkbox: {
-    width: 20,
-    height: 20,
+    width: 19,
+    height: 19,
     borderRadius: 5,
     borderWidth: 1.5,
     borderColor: COLORS.primary,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 2,
   },
 
   checkboxChecked: {
@@ -510,8 +567,8 @@ const styles = StyleSheet.create({
 
   termsText: {
     flex: 1,
-    fontSize: TYPOGRAPHY.sizes.sm,
-    lineHeight: 21,
+    fontSize: TYPOGRAPHY.sizes.xs,
+    lineHeight: 19,
     color: COLORS.textSecondary,
   },
 
@@ -521,7 +578,7 @@ const styles = StyleSheet.create({
   },
 
   messageContainer: {
-    padding: SPACING.md,
+    padding: 10,
     borderRadius: RADIUS.md,
     borderWidth: 1,
   },
@@ -537,8 +594,8 @@ const styles = StyleSheet.create({
   },
 
   messageText: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    lineHeight: 21,
+    fontSize: TYPOGRAPHY.sizes.xs,
+    lineHeight: 18,
   },
 
   successText: {
@@ -554,7 +611,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     gap: 5,
-    marginTop: SPACING.sm,
+    marginTop: 2,
   },
 
   signInText: {
@@ -568,15 +625,16 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
 
-  footer: {
+  bottomNote: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: SPACING.sm,
-    marginTop: SPACING.xxl,
+    gap: 7,
+    marginTop: "auto",
+    paddingTop: 14,
   },
 
-  footerText: {
+  bottomNoteText: {
     color: COLORS.textSecondary,
     fontSize: TYPOGRAPHY.sizes.xs,
   },

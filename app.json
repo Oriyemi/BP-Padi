@@ -1,3 +1,4 @@
+
 {
   "expo": {
     "name": "bp-padi",
@@ -36,7 +37,14 @@
         }
       ],
       "@react-native-community/datetimepicker",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "bp-padi-reminders",
+          "enableBackgroundRemoteNotifications": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
