@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import {
   View,
@@ -8,7 +9,6 @@ import {
   Pressable,
   KeyboardAvoidingView,
   Platform,
-  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -24,9 +24,16 @@ import {
   Check,
 } from "lucide-react-native";
 
-import { COLORS, SPACING, RADIUS, TYPOGRAPHY, SCREEN_PADDING } from "../theme";
+import {
+  COLORS,
+  SPACING,
+  RADIUS,
+  TYPOGRAPHY,
+  SCREEN_PADDING,
+} from "../theme";
 
 import PrimaryButton from "../components/PrimaryButton";
+import { authClient } from "../lib/auth-client";
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -40,42 +47,98 @@ export default function RegisterScreen() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
 
-  const handleRegister = () => {
-    if (!fullName.trim() || !email.trim() || !password || !confirmPassword) {
-      Alert.alert("Missing information", "Please complete all fields.");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
+  const [statusType, setStatusType] = useState<"success" | "error" | null>(
+    null,
+  );
+
+  const showMessage = (
+    message: string,
+    type: "success" | "error",
+  ) => {
+    setStatusMessage(message);
+    setStatusType(type);
+  };
+
+  const handleRegister = async () => {
+    if (isSubmitting) return;
+
+    setStatusMessage("");
+    setStatusType(null);
+
+    if (
+      !fullName.trim() ||
+      !email.trim() ||
+      !password ||
+      !confirmPassword
+    ) {
+      showMessage("Please complete all fields.", "error");
       return;
     }
 
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
-      Alert.alert("Invalid email", "Please enter a valid email address.");
+      showMessage("Please enter a valid email address.", "error");
       return;
     }
 
     if (password.length < 8) {
-      Alert.alert(
-        "Weak password",
+      showMessage(
         "Your password must contain at least 8 characters.",
+        "error",
       );
       return;
     }
 
     if (password !== confirmPassword) {
-      Alert.alert("Password mismatch", "Your passwords do not match.");
+      showMessage("Your passwords do not match.", "error");
       return;
     }
 
     if (!acceptedTerms) {
-      Alert.alert(
-        "Terms and conditions",
-        "Please accept the terms and conditions to continue.",
+      showMessage(
+        "Please accept the Terms of Service and Privacy Policy.",
+        "error",
       );
       return;
     }
 
-    Alert.alert(
-      "Registration UI complete",
-      "Your form is ready. We will connect account creation next.",
-    );
+    try {
+      setIsSubmitting(true);
+
+      const { error } = await authClient.signUp.email({
+        name: fullName.trim(),
+        email: email.trim().toLowerCase(),
+        password,
+      });
+
+      if (error) {
+        showMessage(
+          error.message || "Registration failed. Please try again.",
+          "error",
+        );
+        return;
+      }
+
+      setPassword("");
+      setConfirmPassword("");
+
+      showMessage(
+        "Your account has been created! Please check your email and click the verification link before signing in.",
+        "success",
+      );
+    } catch (error) {
+      console.error("Registration error:", error);
+
+      showMessage(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong. Please try again.",
+        "error",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -190,7 +253,9 @@ export default function RegisterScreen() {
                 </Pressable>
               </View>
 
-              <Text style={styles.helperText}>Use at least 8 characters.</Text>
+              <Text style={styles.helperText}>
+                Use at least 8 characters.
+              </Text>
             </View>
 
             {/* Confirm password */}
@@ -213,7 +278,9 @@ export default function RegisterScreen() {
                 />
 
                 <Pressable
-                  onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+                  onPress={() =>
+                    setShowConfirmPassword(!showConfirmPassword)
+                  }
                   hitSlop={10}
                 >
                   {showConfirmPassword ? (
@@ -236,7 +303,9 @@ export default function RegisterScreen() {
                   acceptedTerms && styles.checkboxChecked,
                 ]}
               >
-                {acceptedTerms && <Check size={14} color={COLORS.surface} />}
+                {acceptedTerms && (
+                  <Check size={14} color={COLORS.surface} />
+                )}
               </View>
 
               <Text style={styles.termsText}>
@@ -246,12 +315,40 @@ export default function RegisterScreen() {
               </Text>
             </Pressable>
 
+            {/* Registration feedback */}
+            {statusMessage ? (
+              <View
+                style={[
+                  styles.messageContainer,
+                  statusType === "success"
+                    ? styles.successMessage
+                    : styles.errorMessage,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.messageText,
+                    statusType === "success"
+                      ? styles.successText
+                      : styles.errorText,
+                  ]}
+                >
+                  {statusMessage}
+                </Text>
+              </View>
+            ) : null}
+
             {/* Submit */}
-            <PrimaryButton title="Create account" onPress={handleRegister} />
+            <PrimaryButton
+              title={isSubmitting ? "Creating account..." : "Create account"}
+              onPress={handleRegister}
+            />
 
             {/* Sign in */}
             <View style={styles.signInRow}>
-              <Text style={styles.signInText}>Already have an account?</Text>
+              <Text style={styles.signInText}>
+                Already have an account?
+              </Text>
 
               <Pressable onPress={() => router.push("/login")}>
                 <Text style={styles.signInLink}>Sign in</Text>
@@ -421,6 +518,35 @@ const styles = StyleSheet.create({
   termsLink: {
     color: COLORS.primary,
     fontWeight: "700",
+  },
+
+  messageContainer: {
+    padding: SPACING.md,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+  },
+
+  successMessage: {
+    backgroundColor: "#E8F5EE",
+    borderColor: "#A8D8BA",
+  },
+
+  errorMessage: {
+    backgroundColor: "#FDECEC",
+    borderColor: "#E8B5B5",
+  },
+
+  messageText: {
+    fontSize: TYPOGRAPHY.sizes.sm,
+    lineHeight: 21,
+  },
+
+  successText: {
+    color: "#176B3A",
+  },
+
+  errorText: {
+    color: "#A12B2B",
   },
 
   signInRow: {

@@ -9,7 +9,6 @@ import {
   Pressable,
   KeyboardAvoidingView,
   Platform,
-  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -31,26 +30,59 @@ import {
 } from '../theme';
 
 import PrimaryButton from '../components/PrimaryButton';
+import { authClient } from '../lib/auth-client';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
-  const [email, setEmail] = useState('');
 
-  const handleReset = () => {
+  const [email, setEmail] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('');
+  const [statusType, setStatusType] = useState<'success' | 'error'>('success');
+
+  const handleReset = async () => {
+    setStatusMessage('');
+
     if (!email.trim()) {
-      Alert.alert('Email required', 'Please enter your email address.');
+      setStatusType('error');
+      setStatusMessage('Please enter your email address.');
       return;
     }
 
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
-      Alert.alert('Invalid email', 'Please enter a valid email address.');
+      setStatusType('error');
+      setStatusMessage('Please enter a valid email address.');
       return;
     }
 
-    Alert.alert(
-      'Request received',
-      'Password reset instructions will be sent to your email once authentication is connected.',
-    );
+    try {
+      setIsSubmitting(true);
+
+      const { error } = await authClient.requestPasswordReset({
+        email: email.trim().toLowerCase(),
+        redirectTo: 'http://localhost:8081/reset-password',
+      });
+
+      if (error) {
+        setStatusType('error');
+        setStatusMessage(
+          error.message || 'Unable to send reset instructions. Please try again.',
+        );
+        return;
+      }
+
+      setStatusType('success');
+      setStatusMessage(
+        'If an account exists with this email, password reset instructions will be sent shortly.',
+      );
+    } catch (error) {
+      setStatusType('error');
+      setStatusMessage(
+        'Something went wrong. Please check your connection and try again.',
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -64,7 +96,6 @@ export default function ForgotPasswordScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.scrollContent}
         >
-          {/* Header */}
           <View style={styles.header}>
             <Pressable
               onPress={() => router.back()}
@@ -82,7 +113,6 @@ export default function ForgotPasswordScreen() {
             </View>
           </View>
 
-          {/* Introduction */}
           <View style={styles.intro}>
             <View style={styles.iconContainer}>
               <LockKeyhole size={32} color={COLORS.primary} />
@@ -98,7 +128,6 @@ export default function ForgotPasswordScreen() {
             </Text>
           </View>
 
-          {/* Form */}
           <View style={styles.form}>
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Email address</Text>
@@ -116,13 +145,41 @@ export default function ForgotPasswordScreen() {
                   autoCapitalize="none"
                   autoCorrect={false}
                   returnKeyType="done"
+                  editable={!isSubmitting}
                 />
               </View>
             </View>
 
+            {statusMessage ? (
+              <View
+                style={[
+                  styles.statusContainer,
+                  statusType === 'success'
+                    ? styles.successContainer
+                    : styles.errorContainer,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.statusText,
+                    statusType === 'success'
+                      ? styles.successText
+                      : styles.errorText,
+                  ]}
+                >
+                  {statusMessage}
+                </Text>
+              </View>
+            ) : null}
+
             <PrimaryButton
-              title="Send reset instructions"
+              title={
+                isSubmitting
+                  ? 'Sending instructions...'
+                  : 'Send reset instructions'
+              }
               onPress={handleReset}
+              disabled={isSubmitting}
             />
 
             <Pressable
@@ -137,7 +194,6 @@ export default function ForgotPasswordScreen() {
             </Pressable>
           </View>
 
-          {/* Security note */}
           <View style={styles.securityNote}>
             <ShieldCheck size={20} color={COLORS.primary} />
 
@@ -147,7 +203,6 @@ export default function ForgotPasswordScreen() {
             </Text>
           </View>
 
-          {/* Footer */}
           <View style={styles.footer}>
             <HeartPulse size={16} color={COLORS.primary} />
 
@@ -166,24 +221,20 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.surface,
   },
-
   keyboardView: {
     flex: 1,
   },
-
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: SCREEN_PADDING,
     paddingBottom: SPACING.xl,
   },
-
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: SPACING.md,
   },
-
   backButton: {
     width: 42,
     height: 42,
@@ -192,13 +243,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-
   brand: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
   },
-
   brandIcon: {
     width: 34,
     height: 34,
@@ -207,18 +256,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-
   brandName: {
     fontSize: TYPOGRAPHY.sizes.lg,
     fontWeight: '700',
     color: COLORS.text,
   },
-
   intro: {
     marginTop: SPACING.xl,
     marginBottom: SPACING.xl,
   },
-
   iconContainer: {
     width: 64,
     height: 64,
@@ -228,7 +274,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: SPACING.lg,
   },
-
   eyebrow: {
     color: COLORS.primary,
     fontSize: TYPOGRAPHY.sizes.xs,
@@ -236,34 +281,28 @@ const styles = StyleSheet.create({
     letterSpacing: 1.5,
     marginBottom: SPACING.sm,
   },
-
   title: {
     fontSize: TYPOGRAPHY.sizes.xxl,
     fontWeight: '700',
     color: COLORS.text,
     marginBottom: SPACING.sm,
   },
-
   subtitle: {
     fontSize: TYPOGRAPHY.sizes.md,
     lineHeight: 24,
     color: COLORS.textSecondary,
   },
-
   form: {
     gap: SPACING.lg,
   },
-
   inputGroup: {
     gap: SPACING.sm,
   },
-
   label: {
     fontSize: TYPOGRAPHY.sizes.sm,
     fontWeight: '600',
     color: COLORS.text,
   },
-
   inputContainer: {
     height: 56,
     flexDirection: 'row',
@@ -275,14 +314,32 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     borderRadius: RADIUS.md,
   },
-
   input: {
     flex: 1,
     height: '100%',
     fontSize: TYPOGRAPHY.sizes.sm,
     color: COLORS.text,
   },
-
+  statusContainer: {
+    padding: SPACING.md,
+    borderRadius: RADIUS.md,
+  },
+  successContainer: {
+    backgroundColor: '#E7F5EF',
+  },
+  errorContainer: {
+    backgroundColor: '#FDECEC',
+  },
+  statusText: {
+    fontSize: TYPOGRAPHY.sizes.sm,
+    lineHeight: 21,
+  },
+  successText: {
+    color: '#176B45',
+  },
+  errorText: {
+    color: '#B42318',
+  },
   loginLink: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -290,13 +347,11 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
     marginTop: SPACING.sm,
   },
-
   loginLinkText: {
     color: COLORS.primary,
     fontSize: TYPOGRAPHY.sizes.sm,
     fontWeight: '700',
   },
-
   securityNote: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -306,14 +361,12 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     marginTop: SPACING.xxl,
   },
-
   securityText: {
     flex: 1,
     fontSize: TYPOGRAPHY.sizes.xs,
     lineHeight: 19,
     color: COLORS.textSecondary,
   },
-
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -321,7 +374,6 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
     marginTop: SPACING.xxl,
   },
-
   footerText: {
     color: COLORS.textSecondary,
     fontSize: TYPOGRAPHY.sizes.xs,

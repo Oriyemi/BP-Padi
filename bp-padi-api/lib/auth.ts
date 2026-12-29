@@ -1,7 +1,15 @@
+
 import { expo } from '@better-auth/expo';
 import { betterAuth } from 'better-auth';
+import { createAuthMiddleware } from 'better-auth/api';
 import { Pool } from 'pg';
 import { Resend } from 'resend';
+
+import { welcomeEmail } from '../emails/welcome';
+import { verificationEmail } from '../emails/verification';
+import { signInAlertEmail } from '../emails/sign-in-alert';
+import { passwordResetEmail } from '../emails/password-reset';
+import { passwordChangedEmail } from '../emails/password-changed';
 
 const databaseUrl = process.env.DATABASE_URL;
 const resendApiKey = process.env.RESEND_API_KEY;
@@ -22,13 +30,35 @@ const pool = new Pool({
 
 const resend = new Resend(resendApiKey);
 
+async function sendEmail(
+  to: string,
+  subject: string,
+  html: string,
+): Promise<void> {
+  try {
+    const { error } = await resend.emails.send({
+      from: emailFrom!,
+      to,
+      subject,
+      html,
+    });
+
+    if (error) {
+      console.error(`Resend delivery error (${subject}):`, error);
+    }
+  } catch (error) {
+    console.error(`Email sending failed (${subject}):`, error);
+  }
+}
+
 export const auth = betterAuth({
   appName: 'BP-Padi',
+
   plugins: [expo()],
+
   database: pool,
 
   baseURL: process.env.BETTER_AUTH_URL,
-
   secret: process.env.BETTER_AUTH_SECRET,
 
   trustedOrigins: [
@@ -45,28 +75,19 @@ export const auth = betterAuth({
     revokeSessionsOnPasswordReset: true,
 
     sendResetPassword: async ({ user, url }) => {
-      const { error } = await resend.emails.send({
-        from: emailFrom,
-        to: user.email,
-        subject: 'Reset your BP-Padi password',
-        html: `
-          <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 30px auto; padding: 30px; color: #10232B;">
-            <h1 style="color: #00665A;">Reset your password</h1>
-            <p>Hello ${user.name || 'there'},</p>
-            <p>We received a request to reset your BP-Padi password.</p>
-            <a href="${url}" style="display:inline-block; background:#00665A; color:white; padding:14px 24px; text-decoration:none; border-radius:8px;">
-              Reset password
-            </a>
-            <p>If you didn't request this, you can safely ignore this email.</p>
-            <p>Regards,<br />The BP-Padi Team</p>
-          </div>
-        `,
-      });
+      await sendEmail(
+        user.email,
+        'Reset your BP-Padi password',
+        passwordResetEmail(user.name || 'there', url),
+      );
+    },
 
-      if (error) {
-        console.error('Password reset email failed:', error);
-        throw new Error('Could not send password reset email');
-      }
+    onPasswordReset: async ({ user }) => {
+      await sendEmail(
+        user.email,
+        'Your BP-Padi password has been changed',
+        passwordChangedEmail(user.name || 'there'),
+      );
     },
   },
 
@@ -75,29 +96,55 @@ export const auth = betterAuth({
     autoSignInAfterVerification: true,
 
     sendVerificationEmail: async ({ user, url }) => {
-      const { error } = await resend.emails.send({
-        from: emailFrom,
-        to: user.email,
-        subject: 'Verify your BP-Padi email address',
-        html: `
-          <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 30px auto; padding: 30px; color: #10232B;">
-            <h1 style="color: #00665A;">Welcome to BP-Padi!</h1>
-            <p>Hello ${user.name || 'there'},</p>
-            <p>Thank you for creating your BP-Padi account.</p>
-            <p>Please verify your email address to activate your account.</p>
-            <a href="${url}" style="display:inline-block; background:#00665A; color:white; padding:14px 24px; text-decoration:none; border-radius:8px;">
-              Verify my email
-            </a>
-            <p>If you didn't create a BP-Padi account, you can ignore this email.</p>
-            <p>Regards,<br />The BP-Padi Team</p>
-          </div>
-        `,
-      });
-
-      if (error) {
-        console.error('Verification email failed:', error);
-        throw new Error('Could not send verification email');
-      }
+      await sendEmail(
+        user.email,
+        'Verify your BP-Padi email address',
+        verificationEmail(user.name || 'there', url),
+      );
     },
+  },
+
+  databaseHooks: {
+    user: {
+      create: {
+        after: async (user) => {
+          await sendEmail(
+            user.email,
+            'Welcome to BP-Padi!',
+            welcomeEmail(user.name || 'there'),
+          );
+        },
+      },
+    },
+  },
+
+  hooks: {
+    after: createAuthMiddleware(async (ctx) => {
+      // Email notification after successful email/password sign-in.
+      if (ctx.path === '/sign-in/email') {
+        const newSession = ctx.context.newSession;
+
+        if (newSession) {
+          await sendEmail(
+            newSession.user.email,
+            'New sign-in to your BP-Padi account',
+            signInAlertEmail(newSession.user.name || 'there'),
+          );
+        }
+      }
+
+      // Email notification after an authenticated password change.
+      if (ctx.path === '/change-password') {
+        const user = ctx.context.session?.user;
+
+        if (user) {
+          await sendEmail(
+            user.email,
+            'Your BP-Padi password has been changed',
+            passwordChangedEmail(user.name || 'there'),
+          );
+        }
+      }
+    }),
   },
 });

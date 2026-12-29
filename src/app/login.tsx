@@ -9,7 +9,6 @@ import {
   Pressable,
   KeyboardAvoidingView,
   Platform,
-  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -33,6 +32,7 @@ import {
 } from '../theme';
 
 import PrimaryButton from '../components/PrimaryButton';
+import { authClient } from '../lib/auth-client';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -40,25 +40,82 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('');
+  const [statusType, setStatusType] = useState<'success' | 'error' | null>(
+    null,
+  );
 
-  const handleLogin = () => {
+  const showMessage = (
+    message: string,
+    type: 'success' | 'error',
+  ) => {
+    setStatusMessage(message);
+    setStatusType(type);
+  };
+
+  const handleLogin = async () => {
+    if (isSubmitting) return;
+
+    setStatusMessage('');
+    setStatusType(null);
+
     if (!email.trim() || !password) {
-      Alert.alert(
-        'Missing information',
+      showMessage(
         'Please enter your email address and password.',
+        'error',
       );
       return;
     }
 
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
-      Alert.alert('Invalid email', 'Please enter a valid email address.');
+      showMessage('Please enter a valid email address.', 'error');
       return;
     }
 
-    Alert.alert(
-      'Login UI complete',
-      'Your login form is ready. We will connect authentication next.',
-    );
+    try {
+      setIsSubmitting(true);
+
+      const { error } = await authClient.signIn.email({
+        email: email.trim().toLowerCase(),
+        password,
+        rememberMe: true,
+      });
+
+      if (error) {
+        const message = error.message || '';
+
+        if (
+          message.toLowerCase().includes('email not verified') ||
+          message.toLowerCase().includes('not verified')
+        ) {
+          showMessage(
+            'Please verify your email address before signing in. Check your inbox for the verification link.',
+            'error',
+          );
+        } else {
+          showMessage(
+            message || 'Unable to sign in. Please check your details.',
+            'error',
+          );
+        }
+
+        return;
+      }
+
+      router.replace('/(tabs)/home');
+    } catch (error) {
+      console.error('Login error:', error);
+
+      showMessage(
+        error instanceof Error
+          ? error.message
+          : 'Something went wrong. Please try again.',
+        'error',
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -170,8 +227,31 @@ export default function LoginScreen() {
               </Pressable>
             </View>
 
+            {/* Login feedback */}
+            {statusMessage ? (
+              <View
+                style={[
+                  styles.messageContainer,
+                  statusType === 'success'
+                    ? styles.successMessage
+                    : styles.errorMessage,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.messageText,
+                    statusType === 'success'
+                      ? styles.successText
+                      : styles.errorText,
+                  ]}
+                >
+                  {statusMessage}
+                </Text>
+              </View>
+            ) : null}
+
             <PrimaryButton
-              title="Sign in"
+              title={isSubmitting ? 'Signing in...' : 'Sign in'}
               onPress={handleLogin}
             />
 
@@ -332,6 +412,35 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
     fontSize: TYPOGRAPHY.sizes.sm,
     fontWeight: '600',
+  },
+
+  messageContainer: {
+    padding: SPACING.md,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+  },
+
+  successMessage: {
+    backgroundColor: '#E8F5EE',
+    borderColor: '#A8D8BA',
+  },
+
+  errorMessage: {
+    backgroundColor: '#FDECEC',
+    borderColor: '#E8B5B5',
+  },
+
+  messageText: {
+    fontSize: TYPOGRAPHY.sizes.sm,
+    lineHeight: 21,
+  },
+
+  successText: {
+    color: '#176B3A',
+  },
+
+  errorText: {
+    color: '#A12B2B',
   },
 
   signUpRow: {
