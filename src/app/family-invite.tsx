@@ -10,6 +10,7 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -27,43 +28,52 @@ import {
   TYPOGRAPHY,
   SCREEN_PADDING,
 } from '../theme';
+import { familyApi } from '../lib/family-api';
 
 export default function FamilyInviteScreen() {
   const router = useRouter();
 
   const [email, setEmail] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleInvite = () => {
+  const handleInvite = async () => {
     const normalizedEmail = email.trim().toLowerCase();
 
     if (!normalizedEmail) {
-      Alert.alert(
-        'Email required',
-        'Please enter your family member’s email address.',
-      );
+      Alert.alert('Email required', 'Please enter your family member’s email address.');
       return;
     }
 
-    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    if (!emailPattern.test(normalizedEmail)) {
-      Alert.alert(
-        'Invalid email',
-        'Please enter a valid email address.',
-      );
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      Alert.alert('Invalid email', 'Please enter a valid email address.');
       return;
     }
 
-    Alert.alert(
-      'Family invitations coming soon',
-      'Your email address is valid. Secure invitations and patient approval are being connected. No invitation has been sent yet.',
-      [
-        {
-          text: 'OK',
-          onPress: () => setEmail(normalizedEmail),
-        },
-      ],
-    );
+    try {
+      setLoading(true);
+
+      await familyApi.invite(normalizedEmail);
+
+      Alert.alert(
+        'Invitation sent',
+        `An invitation has been sent to ${normalizedEmail}. They must accept it before you can approve their access.`,
+        [
+          {
+            text: 'OK',
+            onPress: () => router.back(),
+          },
+        ],
+      );
+
+      setEmail('');
+    } catch (error) {
+      Alert.alert(
+        'Invitation failed',
+        error instanceof Error ? error.message : 'Could not send invitation.',
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -78,18 +88,12 @@ export default function FamilyInviteScreen() {
           contentContainerStyle={styles.scrollContent}
         >
           <View style={styles.header}>
-            <Pressable
-              onPress={() => router.back()}
-              style={styles.backButton}
-            >
+            <Pressable onPress={() => router.back()} style={styles.backButton}>
               <ArrowLeft size={22} color={COLORS.text} />
             </Pressable>
 
             <View style={styles.headerText}>
-              <Text style={styles.headerTitle}>
-                Invite Family
-              </Text>
-
+              <Text style={styles.headerTitle}>Invite Family</Text>
               <Text style={styles.headerSubtitle}>
                 Connect with someone you trust.
               </Text>
@@ -98,10 +102,7 @@ export default function FamilyInviteScreen() {
 
           <View style={styles.heroCard}>
             <View style={styles.heroIcon}>
-              <UsersRound
-                size={38}
-                color={COLORS.primary}
-              />
+              <UsersRound size={38} color={COLORS.primary} />
             </View>
 
             <Text style={styles.heroTitle}>
@@ -120,10 +121,7 @@ export default function FamilyInviteScreen() {
             </Text>
 
             <View style={styles.inputContainer}>
-              <Mail
-                size={20}
-                color={COLORS.textSecondary}
-              />
+              <Mail size={20} color={COLORS.textSecondary} />
 
               <TextInput
                 style={styles.input}
@@ -134,15 +132,13 @@ export default function FamilyInviteScreen() {
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
+                editable={!loading}
               />
             </View>
           </View>
 
           <View style={styles.privacyCard}>
-            <ShieldCheck
-              size={24}
-              color={COLORS.primary}
-            />
+            <ShieldCheck size={24} color={COLORS.primary} />
 
             <View style={styles.privacyContent}>
               <Text style={styles.privacyTitle}>
@@ -150,46 +146,39 @@ export default function FamilyInviteScreen() {
               </Text>
 
               <Text style={styles.privacyDescription}>
-                Family members will only be able to view your
-                health information after you approve their
-                access. You can revoke access at any time.
+                Family members can only view your health information
+                after you approve their access. You can revoke access
+                at any time.
               </Text>
             </View>
           </View>
 
-          <View style={styles.noticeCard}>
-            <Text style={styles.noticeTitle}>
-              Invitations are being connected
-            </Text>
-
-            <Text style={styles.noticeDescription}>
-              Secure invitation links, account verification
-              and patient consent are not active yet. This
-              page currently validates the email only.
-            </Text>
-          </View>
-
           <Pressable
             onPress={handleInvite}
+            disabled={loading}
             style={({ pressed }) => [
               styles.inviteButton,
-              pressed && styles.pressed,
+              (pressed || loading) && styles.pressed,
             ]}
           >
-            <Mail size={19} color={COLORS.surface} />
-
-            <Text style={styles.inviteButtonText}>
-              Continue
-            </Text>
+            {loading ? (
+              <ActivityIndicator color={COLORS.surface} />
+            ) : (
+              <>
+                <Mail size={19} color={COLORS.surface} />
+                <Text style={styles.inviteButtonText}>
+                  Send Invitation
+                </Text>
+              </>
+            )}
           </Pressable>
 
           <Pressable
             onPress={() => router.back()}
             style={styles.cancelButton}
+            disabled={loading}
           >
-            <Text style={styles.cancelText}>
-              Go back
-            </Text>
+            <Text style={styles.cancelText}>Go back</Text>
           </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -202,19 +191,16 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
   },
-
   scrollContent: {
     paddingHorizontal: SCREEN_PADDING,
     paddingTop: SPACING.md,
     paddingBottom: SPACING.xxl,
   },
-
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: SPACING.xl,
   },
-
   backButton: {
     width: 44,
     height: 44,
@@ -224,23 +210,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: SPACING.md,
   },
-
   headerText: {
     flex: 1,
   },
-
   headerTitle: {
     fontSize: TYPOGRAPHY.sizes.xl,
     fontWeight: '700',
     color: COLORS.text,
   },
-
   headerSubtitle: {
     fontSize: TYPOGRAPHY.sizes.sm,
     color: COLORS.textSecondary,
     marginTop: SPACING.xs,
   },
-
   heroCard: {
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
@@ -248,7 +230,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: SPACING.xl,
   },
-
   heroIcon: {
     width: 82,
     height: 82,
@@ -258,14 +239,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: SPACING.md,
   },
-
   heroTitle: {
     fontSize: TYPOGRAPHY.sizes.xl,
     fontWeight: '700',
     color: COLORS.text,
     textAlign: 'center',
   },
-
   heroDescription: {
     fontSize: TYPOGRAPHY.sizes.sm,
     color: COLORS.textSecondary,
@@ -273,18 +252,15 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginTop: SPACING.sm,
   },
-
   section: {
     marginBottom: SPACING.lg,
   },
-
   label: {
     fontSize: TYPOGRAPHY.sizes.sm,
     fontWeight: '600',
     color: COLORS.text,
     marginBottom: SPACING.sm,
   },
-
   inputContainer: {
     minHeight: 54,
     backgroundColor: COLORS.surface,
@@ -296,13 +272,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACING.sm,
   },
-
   input: {
     flex: 1,
     fontSize: TYPOGRAPHY.sizes.md,
     color: COLORS.text,
   },
-
   privacyCard: {
     backgroundColor: COLORS.muted,
     borderRadius: RADIUS.md,
@@ -310,48 +284,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: SPACING.md,
-    marginBottom: SPACING.md,
+    marginBottom: SPACING.lg,
   },
-
   privacyContent: {
     flex: 1,
   },
-
   privacyTitle: {
     fontSize: TYPOGRAPHY.sizes.sm,
     fontWeight: '700',
     color: COLORS.text,
     marginBottom: SPACING.xs,
   },
-
   privacyDescription: {
     fontSize: TYPOGRAPHY.sizes.xs,
     color: COLORS.textSecondary,
     lineHeight: 20,
   },
-
-  noticeCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.md,
-    marginBottom: SPACING.lg,
-  },
-
-  noticeTitle: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    fontWeight: '700',
-    color: COLORS.text,
-    marginBottom: SPACING.xs,
-  },
-
-  noticeDescription: {
-    fontSize: TYPOGRAPHY.sizes.xs,
-    color: COLORS.textSecondary,
-    lineHeight: 20,
-  },
-
   inviteButton: {
     minHeight: 54,
     backgroundColor: COLORS.primary,
@@ -361,26 +309,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: SPACING.sm,
   },
-
   inviteButtonText: {
     color: COLORS.surface,
     fontSize: TYPOGRAPHY.sizes.md,
     fontWeight: '700',
   },
-
   cancelButton: {
     minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: SPACING.sm,
   },
-
   cancelText: {
     color: COLORS.textSecondary,
     fontSize: TYPOGRAPHY.sizes.sm,
     fontWeight: '600',
   },
-
   pressed: {
     opacity: 0.8,
   },

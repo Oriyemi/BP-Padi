@@ -95,8 +95,6 @@ async function claimEmailSlot(
     return result.rowCount === 1;
   } catch (error) {
     console.error('Email rate-limit database error:', error);
-
-    // Fail closed: don't send if the limit cannot be checked.
     return false;
   }
 }
@@ -153,6 +151,25 @@ async function sendEmail(
 }
 
 // ------------------------------------------
+// FAMILY EMAILS
+// ------------------------------------------
+
+export async function sendFamilyEmail(
+  to: string,
+  subject: string,
+  html: string,
+  type: 'family_invitation' | 'family_accepted',
+  idempotencyKey?: string,
+): Promise<boolean> {
+  return sendEmail(to, subject, html, {
+    type,
+    maxPerHour: 5,
+    cooldownSeconds: 30,
+    idempotencyKey,
+  });
+}
+
+// ------------------------------------------
 // WELCOME EMAIL: SEND ONLY ONCE
 // ------------------------------------------
 
@@ -164,7 +181,6 @@ async function sendWelcomeOnce(user: {
   let claimed = false;
 
   try {
-    // Atomically claim the welcome email.
     const result = await pool.query(
       `
       INSERT INTO email_delivery_events (
@@ -246,7 +262,10 @@ async function sendWelcomeOnce(user: {
         `,
         [user.id],
       ).catch((dbError) => {
-        console.error('Could not update welcome email status:', dbError);
+        console.error(
+          'Could not update welcome email status:',
+          dbError,
+        );
       });
     }
   }
@@ -255,7 +274,7 @@ async function sendWelcomeOnce(user: {
 // ------------------------------------------
 // BETTER AUTH
 // ------------------------------------------
-
+console.log('BP-PADI AUTH CONFIG LOADED');
 export const auth = betterAuth({
   appName: 'BP-Padi',
 
@@ -344,26 +363,28 @@ export const auth = betterAuth({
       );
     },
   },
-
+  
   emailVerification: {
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
 
-    // First: send verification email.
     sendVerificationEmail: async ({ user, url }) => {
-      await sendEmail(
-        user.email,
-        'Verify your BP-Padi email address',
-        verificationEmail(user.name || 'there', url),
-        {
-          type: 'verification',
-          maxPerHour: 5,
-          cooldownSeconds: 60,
-        },
-      );
-    },
+  console.log('VERIFICATION EMAIL CALLBACK STARTED:', user.email);
 
-    // Second: send welcome email after verification.
+  const sent = await sendEmail(
+    user.email,
+    'Verify your BP-Padi email address',
+    verificationEmail(user.name || 'there', url),
+    {
+      type: 'verification',
+      maxPerHour: 5,
+      cooldownSeconds: 60,
+    },
+  );
+
+  console.log('VERIFICATION EMAIL RESULT:', sent);
+},
+
     afterEmailVerification: async (user) => {
       await sendWelcomeOnce({
         id: user.id,

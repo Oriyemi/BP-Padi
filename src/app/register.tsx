@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState } from 'react';
 import {
   View,
   Text,
@@ -10,9 +10,9 @@ import {
   KeyboardAvoidingView,
   Platform,
   useWindowDimensions,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 
 import {
   ArrowLeft,
@@ -23,7 +23,7 @@ import {
   Mail,
   LockKeyhole,
   Check,
-} from "lucide-react-native";
+} from 'lucide-react-native';
 
 import {
   COLORS,
@@ -31,36 +31,42 @@ import {
   RADIUS,
   TYPOGRAPHY,
   SCREEN_PADDING,
-} from "../theme";
+} from '../theme';
 
-import PrimaryButton from "../components/PrimaryButton";
-import { authClient } from "../lib/auth-client";
+import PrimaryButton from '../components/PrimaryButton';
+import { authClient } from '../lib/auth-client';
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{
+    invitationToken?: string;
+  }>();
+
+  const token = params.invitationToken;
+
   const { height, width } = useWindowDimensions();
 
   const compact = height < 760;
   const wideScreen = width >= 600;
 
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [statusMessage, setStatusMessage] = useState("");
-  const [statusType, setStatusType] = useState<"success" | "error" | null>(
+  const [statusMessage, setStatusMessage] = useState('');
+  const [statusType, setStatusType] = useState<'success' | 'error' | null>(
     null,
   );
 
   const showMessage = (
     message: string,
-    type: "success" | "error",
+    type: 'success' | 'error',
   ) => {
     setStatusMessage(message);
     setStatusType(type);
@@ -69,7 +75,7 @@ export default function RegisterScreen() {
   const handleRegister = async () => {
     if (isSubmitting) return;
 
-    setStatusMessage("");
+    setStatusMessage('');
     setStatusType(null);
 
     if (
@@ -78,32 +84,32 @@ export default function RegisterScreen() {
       !password ||
       !confirmPassword
     ) {
-      showMessage("Please complete all fields.", "error");
+      showMessage('Please complete all fields.', 'error');
       return;
     }
 
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
-      showMessage("Please enter a valid email address.", "error");
+      showMessage('Please enter a valid email address.', 'error');
       return;
     }
 
     if (password.length < 8) {
       showMessage(
-        "Your password must contain at least 8 characters.",
-        "error",
+        'Your password must contain at least 8 characters.',
+        'error',
       );
       return;
     }
 
     if (password !== confirmPassword) {
-      showMessage("Your passwords do not match.", "error");
+      showMessage('Your passwords do not match.', 'error');
       return;
     }
 
     if (!acceptedTerms) {
       showMessage(
-        "Please accept the Terms of Service and Privacy Policy.",
-        "error",
+        'Please accept the Terms of Service and Privacy Policy.',
+        'error',
       );
       return;
     }
@@ -119,27 +125,41 @@ export default function RegisterScreen() {
 
       if (error) {
         showMessage(
-          error.message || "Registration failed. Please try again.",
-          "error",
+          error.message || 'Registration failed. Please try again.',
+          'error',
         );
         return;
       }
 
-      setPassword("");
-      setConfirmPassword("");
+      setPassword('');
+      setConfirmPassword('');
 
-      showMessage(
-        "Your account has been created. Check your email to verify your address before signing in.",
-        "success",
-      );
+      if (token) {
+        showMessage(
+          'Your account has been created. Verify your email, then sign in to accept the family invitation.',
+          'success',
+        );
+
+        setTimeout(() => {
+          router.replace({
+            pathname: '/login',
+            params: { invitationToken: token },
+          });
+        }, 2000);
+      } else {
+        showMessage(
+          'Your account has been created. Check your email to verify your address before signing in.',
+          'success',
+        );
+      }
     } catch (error) {
-      console.error("Registration error:", error);
+      console.error('Registration error:', error);
 
       showMessage(
         error instanceof Error
           ? error.message
-          : "Something went wrong. Please try again.",
-        "error",
+          : 'Something went wrong. Please try again.',
+        'error',
       );
     } finally {
       setIsSubmitting(false);
@@ -156,10 +176,10 @@ export default function RegisterScreen() {
       secure?: boolean;
       visible?: boolean;
       toggleVisibility?: () => void;
-      keyboardType?: "default" | "email-address";
-      autoCapitalize?: "none" | "words";
-      returnKeyType?: "next" | "done";
-      autoComplete?: "name" | "email" | "new-password";
+      keyboardType?: 'default' | 'email-address';
+      autoCapitalize?: 'none' | 'words';
+      returnKeyType?: 'next' | 'done';
+      autoComplete?: 'name' | 'email' | 'new-password';
     } = {},
   ) => (
     <View style={styles.inputGroup}>
@@ -175,11 +195,11 @@ export default function RegisterScreen() {
           value={value}
           onChangeText={onChangeText}
           secureTextEntry={options.secure && !options.visible}
-          keyboardType={options.keyboardType || "default"}
-          autoCapitalize={options.autoCapitalize || "none"}
+          keyboardType={options.keyboardType || 'default'}
+          autoCapitalize={options.autoCapitalize || 'none'}
           autoCorrect={false}
           autoComplete={options.autoComplete}
-          returnKeyType={options.returnKeyType || "next"}
+          returnKeyType={options.returnKeyType || 'next'}
           selectionColor={COLORS.primary}
         />
 
@@ -189,7 +209,7 @@ export default function RegisterScreen() {
             hitSlop={10}
             accessibilityRole="button"
             accessibilityLabel={
-              options.visible ? "Hide password" : "Show password"
+              options.visible ? 'Hide password' : 'Show password'
             }
           >
             {options.visible ? (
@@ -207,7 +227,7 @@ export default function RegisterScreen() {
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView
         style={styles.keyboardView}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -223,7 +243,6 @@ export default function RegisterScreen() {
               wideScreen && styles.wideContent,
             ]}
           >
-            {/* Header */}
             <View style={styles.header}>
               <Pressable
                 onPress={() => router.back()}
@@ -242,7 +261,6 @@ export default function RegisterScreen() {
               </View>
             </View>
 
-            {/* Introduction */}
             <View
               style={[
                 styles.intro,
@@ -257,37 +275,42 @@ export default function RegisterScreen() {
                 Take a more active role in managing your blood pressure
                 and everyday health.
               </Text>
+
+              {token ? (
+                <Text style={styles.invitationNotice}>
+                  You are registering through a family invitation.
+                </Text>
+              ) : null}
             </View>
 
-            {/* Registration fields */}
             <View style={styles.form}>
               {renderInput(
-                "Full name",
-                "Enter your full name",
+                'Full name',
+                'Enter your full name',
                 fullName,
                 setFullName,
                 <UserRound size={18} color={COLORS.textSecondary} />,
                 {
-                  autoCapitalize: "words",
-                  autoComplete: "name",
+                  autoCapitalize: 'words',
+                  autoComplete: 'name',
                 },
               )}
 
               {renderInput(
-                "Email address",
-                "Enter your email address",
+                'Email address',
+                'Enter your email address',
                 email,
                 setEmail,
                 <Mail size={18} color={COLORS.textSecondary} />,
                 {
-                  keyboardType: "email-address",
-                  autoComplete: "email",
+                  keyboardType: 'email-address',
+                  autoComplete: 'email',
                 },
               )}
 
               {renderInput(
-                "Password",
-                "Create a password",
+                'Password',
+                'Create a password',
                 password,
                 setPassword,
                 <LockKeyhole size={18} color={COLORS.textSecondary} />,
@@ -296,13 +319,13 @@ export default function RegisterScreen() {
                   visible: showPassword,
                   toggleVisibility: () =>
                     setShowPassword(!showPassword),
-                  autoComplete: "new-password",
+                  autoComplete: 'new-password',
                 },
               )}
 
               {renderInput(
-                "Confirm password",
-                "Re-enter your password",
+                'Confirm password',
+                'Re-enter your password',
                 confirmPassword,
                 setConfirmPassword,
                 <LockKeyhole size={18} color={COLORS.textSecondary} />,
@@ -311,8 +334,8 @@ export default function RegisterScreen() {
                   visible: showConfirmPassword,
                   toggleVisibility: () =>
                     setShowConfirmPassword(!showConfirmPassword),
-                  autoComplete: "new-password",
-                  returnKeyType: "done",
+                  autoComplete: 'new-password',
+                  returnKeyType: 'done',
                 },
               )}
 
@@ -320,7 +343,6 @@ export default function RegisterScreen() {
                 Your password must contain at least 8 characters.
               </Text>
 
-              {/* Terms */}
               <Pressable
                 style={styles.termsRow}
                 onPress={() => setAcceptedTerms(!acceptedTerms)}
@@ -339,19 +361,18 @@ export default function RegisterScreen() {
                 </View>
 
                 <Text style={styles.termsText}>
-                  I agree to the{" "}
+                  I agree to the{' '}
                   <Text style={styles.termsLink}>Terms of Service</Text>
-                  {" "}and{" "}
+                  {' '}and{' '}
                   <Text style={styles.termsLink}>Privacy Policy</Text>.
                 </Text>
               </Pressable>
 
-              {/* Feedback */}
               {statusMessage ? (
                 <View
                   style={[
                     styles.messageContainer,
-                    statusType === "success"
+                    statusType === 'success'
                       ? styles.successMessage
                       : styles.errorMessage,
                   ]}
@@ -359,7 +380,7 @@ export default function RegisterScreen() {
                   <Text
                     style={[
                       styles.messageText,
-                      statusType === "success"
+                      statusType === 'success'
                         ? styles.successText
                         : styles.errorText,
                     ]}
@@ -369,21 +390,28 @@ export default function RegisterScreen() {
                 </View>
               ) : null}
 
-              {/* Submit */}
               <PrimaryButton
                 title={
-                  isSubmitting ? "Creating account..." : "Create account"
+                  isSubmitting ? 'Creating account...' : 'Create account'
                 }
                 onPress={handleRegister}
               />
 
-              {/* Sign in */}
               <View style={styles.signInRow}>
                 <Text style={styles.signInText}>
                   Already have an account?
                 </Text>
 
-                <Pressable onPress={() => router.push("/login")}>
+                <Pressable
+                  onPress={() =>
+                    router.push({
+                      pathname: '/login',
+                      params: token
+                        ? { invitationToken: token }
+                        : {},
+                    })
+                  }
+                >
                   <Text style={styles.signInLink}>Sign in</Text>
                 </Pressable>
               </View>
@@ -407,121 +435,108 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.surface,
   },
-
   keyboardView: {
     flex: 1,
   },
-
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: SCREEN_PADDING,
     paddingTop: 4,
     paddingBottom: 12,
   },
-
   compactContent: {
     paddingTop: 0,
     paddingBottom: 6,
   },
-
   content: {
-    width: "100%",
+    width: '100%',
     maxWidth: 480,
-    alignSelf: "center",
+    alignSelf: 'center',
     flexGrow: 1,
   },
-
   wideContent: {
     maxWidth: 440,
   },
-
   header: {
     height: 44,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 12,
   },
-
   backButton: {
     width: 38,
     height: 38,
     borderRadius: RADIUS.full,
     backgroundColor: COLORS.muted,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-
   brand: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
   },
-
   brandIcon: {
     width: 32,
     height: 32,
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.muted,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-
   brandName: {
     fontSize: TYPOGRAPHY.sizes.lg,
-    fontWeight: "700",
+    fontWeight: '700',
     color: COLORS.text,
   },
-
   intro: {
     marginTop: 8,
     marginBottom: 18,
   },
-
   compactIntro: {
     marginTop: 2,
     marginBottom: 12,
   },
-
   eyebrow: {
     color: COLORS.primary,
     fontSize: TYPOGRAPHY.sizes.xs,
-    fontWeight: "700",
+    fontWeight: '700',
     letterSpacing: 1.4,
     marginBottom: 5,
   },
-
   title: {
     fontSize: TYPOGRAPHY.sizes.xxl,
-    fontWeight: "700",
+    fontWeight: '700',
     color: COLORS.text,
     marginBottom: 5,
   },
-
   subtitle: {
     fontSize: TYPOGRAPHY.sizes.sm,
     lineHeight: 21,
     color: COLORS.textSecondary,
   },
-
+  invitationNotice: {
+    color: COLORS.primary,
+    fontSize: TYPOGRAPHY.sizes.sm,
+    fontWeight: '600',
+    marginTop: SPACING.sm,
+  },
   form: {
     gap: 12,
   },
-
   inputGroup: {
     gap: 5,
   },
-
   label: {
     fontSize: TYPOGRAPHY.sizes.sm,
-    fontWeight: "600",
+    fontWeight: '600',
     color: COLORS.text,
   },
-
   inputContainer: {
     height: 49,
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 10,
     paddingHorizontal: 13,
     backgroundColor: COLORS.muted,
@@ -529,111 +544,93 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     borderRadius: RADIUS.md,
   },
-
   input: {
     flex: 1,
-    height: "100%",
+    height: '100%',
     fontSize: TYPOGRAPHY.sizes.sm,
     color: COLORS.text,
     paddingVertical: 0,
   },
-
   helperText: {
     fontSize: TYPOGRAPHY.sizes.xs,
     color: COLORS.textSecondary,
     marginTop: -5,
   },
-
   termsRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 9,
     marginTop: 1,
   },
-
   checkbox: {
     width: 19,
     height: 19,
     borderRadius: 5,
     borderWidth: 1.5,
     borderColor: COLORS.primary,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-
   checkboxChecked: {
     backgroundColor: COLORS.primary,
   },
-
   termsText: {
     flex: 1,
     fontSize: TYPOGRAPHY.sizes.xs,
     lineHeight: 19,
     color: COLORS.textSecondary,
   },
-
   termsLink: {
     color: COLORS.primary,
-    fontWeight: "700",
+    fontWeight: '700',
   },
-
   messageContainer: {
     padding: 10,
     borderRadius: RADIUS.md,
     borderWidth: 1,
   },
-
   successMessage: {
-    backgroundColor: "#E8F5EE",
-    borderColor: "#A8D8BA",
+    backgroundColor: '#E8F5EE',
+    borderColor: '#A8D8BA',
   },
-
   errorMessage: {
-    backgroundColor: "#FDECEC",
-    borderColor: "#E8B5B5",
+    backgroundColor: '#FDECEC',
+    borderColor: '#E8B5B5',
   },
-
   messageText: {
     fontSize: TYPOGRAPHY.sizes.xs,
     lineHeight: 18,
   },
-
   successText: {
-    color: "#176B3A",
+    color: '#176B3A',
   },
-
   errorText: {
-    color: "#A12B2B",
+    color: '#A12B2B',
   },
-
   signInRow: {
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
     gap: 5,
     marginTop: 2,
   },
-
   signInText: {
     color: COLORS.textSecondary,
     fontSize: TYPOGRAPHY.sizes.sm,
   },
-
   signInLink: {
     color: COLORS.primary,
     fontSize: TYPOGRAPHY.sizes.sm,
-    fontWeight: "700",
+    fontWeight: '700',
   },
-
   bottomNote: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 7,
-    marginTop: "auto",
+    marginTop: 'auto',
     paddingTop: 14,
   },
-
   bottomNoteText: {
     color: COLORS.textSecondary,
     fontSize: TYPOGRAPHY.sizes.xs,

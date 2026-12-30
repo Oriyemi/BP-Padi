@@ -432,7 +432,7 @@ export default function HomeScreen() {
 
             <Pressable
               style={styles.actionCard}
-              onPress={() => router.push('/(tabs)/reminders')}
+              onPress={() => router.push('/medicines')}
             >
               <View style={styles.actionIcon}>
                 <Pill size={23} color={COLORS.primary} />
@@ -452,7 +452,7 @@ export default function HomeScreen() {
             </Text>
 
             <Pressable
-              onPress={() => router.push('/(tabs)/reminders')}
+              onPress={() => router.push('/medicines')}
             >
               <Text style={styles.seeAll}>See all</Text>
             </Pressable>
@@ -481,7 +481,7 @@ export default function HomeScreen() {
               <Pressable
                 key={medication.id}
                 style={styles.emptyCard}
-                onPress={() => router.push('/(tabs)/reminders')}
+                onPress={() => router.push('/medicines')}
               >
                 <View style={styles.emptyIcon}>
                   <Pill size={23} color={COLORS.primary} />

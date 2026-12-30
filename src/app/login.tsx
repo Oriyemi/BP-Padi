@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -11,7 +11,7 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 
 import {
   ArrowLeft,
@@ -37,6 +37,12 @@ import { authClient } from '../lib/auth-client';
 export default function LoginScreen() {
   const router = useRouter();
 
+  const params = useLocalSearchParams<{
+    invitationToken?: string;
+  }>();
+
+  const token = params.invitationToken;
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -45,6 +51,15 @@ export default function LoginScreen() {
   const [statusType, setStatusType] = useState<'success' | 'error' | null>(
     null,
   );
+
+  useEffect(() => {
+    if (token) {
+      setStatusMessage(
+        'Sign in to accept your family invitation. Access will require the patient’s approval.',
+      );
+      setStatusType('success');
+    }
+  }, [token]);
 
   const showMessage = (
     message: string,
@@ -103,7 +118,14 @@ export default function LoginScreen() {
         return;
       }
 
-      router.replace('/(tabs)/home');
+      if (token) {
+        router.replace({
+          pathname: '/family-accept ' as any,
+          params: { token },
+        });
+      } else {
+        router.replace('/(tabs)/home');
+      }
     } catch (error) {
       console.error('Login error:', error);
 
@@ -129,7 +151,6 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.scrollContent}
         >
-          {/* Header */}
           <View style={styles.header}>
             <Pressable
               onPress={() => router.back()}
@@ -147,7 +168,6 @@ export default function LoginScreen() {
             </View>
           </View>
 
-          {/* Introduction */}
           <View style={styles.intro}>
             <View style={styles.iconContainer}>
               <ShieldCheck size={32} color={COLORS.primary} />
@@ -163,7 +183,6 @@ export default function LoginScreen() {
             </Text>
           </View>
 
-          {/* Form */}
           <View style={styles.form}>
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Email address</Text>
@@ -216,7 +235,6 @@ export default function LoginScreen() {
               </View>
             </View>
 
-            {/* Forgot password */}
             <View style={styles.forgotPasswordRow}>
               <Pressable
                 onPress={() => router.push('/forgot-password')}
@@ -227,7 +245,6 @@ export default function LoginScreen() {
               </Pressable>
             </View>
 
-            {/* Login feedback */}
             {statusMessage ? (
               <View
                 style={[
@@ -255,19 +272,26 @@ export default function LoginScreen() {
               onPress={handleLogin}
             />
 
-            {/* Registration link */}
             <View style={styles.signUpRow}>
               <Text style={styles.signUpText}>
                 Don't have an account?
               </Text>
 
-              <Pressable onPress={() => router.push('/register')}>
+              <Pressable
+                onPress={() =>
+                  router.push({
+                    pathname: '/register',
+                    params: token
+                      ? { invitationToken: token }
+                      : {},
+                  })
+                }
+              >
                 <Text style={styles.signUpLink}>Create account</Text>
               </Pressable>
             </View>
           </View>
 
-          {/* Footer */}
           <View style={styles.footer}>
             <HeartPulse size={16} color={COLORS.primary} />
 
@@ -286,24 +310,20 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.surface,
   },
-
   keyboardView: {
     flex: 1,
   },
-
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: SCREEN_PADDING,
     paddingBottom: SPACING.xl,
   },
-
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: SPACING.md,
   },
-
   backButton: {
     width: 42,
     height: 42,
@@ -312,13 +332,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-
   brand: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
   },
-
   brandIcon: {
     width: 34,
     height: 34,
@@ -327,18 +345,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-
   brandName: {
     fontSize: TYPOGRAPHY.sizes.lg,
     fontWeight: '700',
     color: COLORS.text,
   },
-
   intro: {
     marginTop: SPACING.xl,
     marginBottom: SPACING.xl,
   },
-
   iconContainer: {
     width: 64,
     height: 64,
@@ -348,7 +363,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: SPACING.lg,
   },
-
   eyebrow: {
     color: COLORS.primary,
     fontSize: TYPOGRAPHY.sizes.xs,
@@ -356,34 +370,28 @@ const styles = StyleSheet.create({
     letterSpacing: 1.5,
     marginBottom: SPACING.sm,
   },
-
   title: {
     fontSize: TYPOGRAPHY.sizes.xxl,
     fontWeight: '700',
     color: COLORS.text,
     marginBottom: SPACING.sm,
   },
-
   subtitle: {
     fontSize: TYPOGRAPHY.sizes.md,
     lineHeight: 24,
     color: COLORS.textSecondary,
   },
-
   form: {
     gap: SPACING.lg,
   },
-
   inputGroup: {
     gap: SPACING.sm,
   },
-
   label: {
     fontSize: TYPOGRAPHY.sizes.sm,
     fontWeight: '600',
     color: COLORS.text,
   },
-
   inputContainer: {
     height: 56,
     flexDirection: 'row',
@@ -395,54 +403,44 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     borderRadius: RADIUS.md,
   },
-
   input: {
     flex: 1,
     height: '100%',
     fontSize: TYPOGRAPHY.sizes.sm,
     color: COLORS.text,
   },
-
   forgotPasswordRow: {
     alignItems: 'flex-end',
     marginTop: -SPACING.sm,
   },
-
   forgotPassword: {
     color: COLORS.primary,
     fontSize: TYPOGRAPHY.sizes.sm,
     fontWeight: '600',
   },
-
   messageContainer: {
     padding: SPACING.md,
     borderRadius: RADIUS.md,
     borderWidth: 1,
   },
-
   successMessage: {
     backgroundColor: '#E8F5EE',
     borderColor: '#A8D8BA',
   },
-
   errorMessage: {
     backgroundColor: '#FDECEC',
     borderColor: '#E8B5B5',
   },
-
   messageText: {
     fontSize: TYPOGRAPHY.sizes.sm,
     lineHeight: 21,
   },
-
   successText: {
     color: '#176B3A',
   },
-
   errorText: {
     color: '#A12B2B',
   },
-
   signUpRow: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -450,18 +448,15 @@ const styles = StyleSheet.create({
     gap: 5,
     marginTop: SPACING.sm,
   },
-
   signUpText: {
     color: COLORS.textSecondary,
     fontSize: TYPOGRAPHY.sizes.sm,
   },
-
   signUpLink: {
     color: COLORS.primary,
     fontSize: TYPOGRAPHY.sizes.sm,
     fontWeight: '700',
   },
-
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -469,7 +464,6 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
     marginTop: SPACING.xxl,
   },
-
   footerText: {
     color: COLORS.textSecondary,
     fontSize: TYPOGRAPHY.sizes.xs,
