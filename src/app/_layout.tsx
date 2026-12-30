@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
 
 import { COLORS } from '../theme';
 
@@ -10,15 +11,17 @@ import { COLORS } from '../theme';
 // NOTIFICATION DISPLAY CONFIGURATION
 // ------------------------------------------
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-  }),
-});
+if (Platform.OS !== 'web') {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowAlert: true,
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: true,
+    }),
+  });
+}
 
 export default function RootLayout() {
   const router = useRouter();
@@ -29,13 +32,16 @@ export default function RootLayout() {
   // ------------------------------------------
 
   useEffect(() => {
+    if (Platform.OS === 'web') {
+      return;
+    }
+
     const handleNotificationResponse = (
       response: Notifications.NotificationResponse,
     ) => {
       const notificationId =
         response.notification.request.identifier;
 
-      // Prevent handling the same tap twice.
       if (lastHandledResponse.current === notificationId) {
         return;
       }
@@ -47,7 +53,6 @@ export default function RootLayout() {
 
       const requestedRoute = data?.route;
 
-      // Only allow internal application routes.
       if (
         typeof requestedRoute === 'string' &&
         requestedRoute.startsWith('/') &&
@@ -59,13 +64,11 @@ export default function RootLayout() {
       }
     };
 
-    // Listen for notification taps while the app is running.
     const responseSubscription =
       Notifications.addNotificationResponseReceivedListener(
         handleNotificationResponse,
       );
 
-    // Handle a notification that opened the app from a closed state.
     Notifications.getLastNotificationResponseAsync()
       .then((response) => {
         if (response) {

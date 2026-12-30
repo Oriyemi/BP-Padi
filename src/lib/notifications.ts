@@ -33,13 +33,10 @@ export async function requestNotificationPermissions(): Promise<boolean> {
     }
 
     const permission = await Notifications.getPermissionsAsync();
-
     let status = permission.status;
 
     if (status !== 'granted') {
-      const requested =
-        await Notifications.requestPermissionsAsync();
-
+      const requested = await Notifications.requestPermissionsAsync();
       status = requested.status;
     }
 
@@ -67,9 +64,7 @@ export async function scheduleDailyReminder(
       throw new Error('Invalid reminder time.');
     }
 
-    const hasPermission =
-      await requestNotificationPermissions();
-
+    const hasPermission = await requestNotificationPermissions();
     if (!hasPermission) return null;
 
     const trigger: Notifications.DailyTriggerInput = {
@@ -81,21 +76,18 @@ export async function scheduleDailyReminder(
         : {}),
     };
 
-    const identifier =
-      await Notifications.scheduleNotificationAsync({
-        content: {
-          title: options.title,
-          body: options.body,
-          sound: 'default',
-          data: {
-            route: options.route ?? '/(tabs)',
-            ...options.data,
-          },
+    return await Notifications.scheduleNotificationAsync({
+      content: {
+        title: options.title,
+        body: options.body,
+        sound: 'default',
+        data: {
+          route: options.route ?? '/(tabs)',
+          ...options.data,
         },
-        trigger,
-      });
-
-    return identifier;
+      },
+      trigger,
+    });
   } catch (error) {
     console.error('Could not schedule reminder:', error);
     return null;
@@ -113,10 +105,7 @@ export async function scheduleMedicationReminder(
     hour,
     minute,
     route: '/(tabs)',
-    data: {
-      type: 'medication',
-      medicationName,
-    },
+    data: { type: 'medication', medicationName },
   });
 }
 
@@ -130,9 +119,7 @@ export async function scheduleBloodPressureReminder(
     hour,
     minute,
     route: '/add-reading',
-    data: {
-      type: 'blood_pressure',
-    },
+    data: { type: 'blood_pressure' },
   });
 }
 
@@ -140,9 +127,7 @@ export async function cancelReminder(
   notificationId: string,
 ): Promise<void> {
   try {
-    await Notifications.cancelScheduledNotificationAsync(
-      notificationId,
-    );
+    await Notifications.cancelScheduledNotificationAsync(notificationId);
   } catch (error) {
     console.error('Could not cancel reminder:', error);
   }
@@ -167,13 +152,9 @@ export async function getScheduledReminders() {
 
 export async function getExpoPushToken(): Promise<string | null> {
   try {
-    if (!Device.isDevice || Platform.OS === 'web') {
-      return null;
-    }
+    if (!Device.isDevice || Platform.OS === 'web') return null;
 
-    const hasPermission =
-      await requestNotificationPermissions();
-
+    const hasPermission = await requestNotificationPermissions();
     if (!hasPermission) return null;
 
     const projectId =
@@ -185,13 +166,47 @@ export async function getExpoPushToken(): Promise<string | null> {
       return null;
     }
 
-    const token = await Notifications.getExpoPushTokenAsync({
-      projectId,
-    });
-
+    const token = await Notifications.getExpoPushTokenAsync({ projectId });
     return token.data;
   } catch (error) {
     console.error('Could not get Expo push token:', error);
     return null;
+  }
+}
+
+export async function registerPushToken(
+  token: string,
+  platform: 'ios' | 'android',
+): Promise<boolean> {
+  try {
+    const baseURL = process.env.EXPO_PUBLIC_API_URL;
+
+    if (!baseURL) {
+      console.error('API URL is missing.');
+      return false;
+    }
+
+    const response = await fetch(
+      `${baseURL}/api/notifications/register`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({ token, platform }),
+      },
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Could not register device.');
+    }
+
+    return true;
+  } catch (error) {
+    console.error('Push token registration failed:', error);
+    return false;
   }
 }

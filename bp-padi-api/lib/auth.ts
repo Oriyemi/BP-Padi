@@ -274,7 +274,7 @@ async function sendWelcomeOnce(user: {
 // ------------------------------------------
 // BETTER AUTH
 // ------------------------------------------
-console.log('BP-PADI AUTH CONFIG LOADED');
+
 export const auth = betterAuth({
   appName: 'BP-Padi',
 
