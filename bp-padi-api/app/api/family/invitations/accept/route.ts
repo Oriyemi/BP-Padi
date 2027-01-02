@@ -1,6 +1,8 @@
+
 import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'crypto';
 import { auth, pool, sendFamilyEmail } from '@/lib/auth';
+import { createNotification } from '@/lib/notifications';
 
 export const runtime = 'nodejs';
 
@@ -57,10 +59,24 @@ export async function POST(request: NextRequest) {
     const patient = patientResult.rows[0];
 
     if (patient) {
+      await createNotification({
+        userId: invitation.patient_id,
+        title: 'Family invitation accepted',
+        message: `${session.user.name ?? 'A family member'} accepted your invitation. Review and approve their access.`,
+        type: 'family',
+        data: {
+          invitationId: invitation.id,
+          route: '/(tabs)/family',
+        },
+      });
+
+      const safeName = String(session.user.name ?? 'A family member')
+        .replace(/[&<>"']/g, '');
+
       const html = `
         <div style="font-family:Arial,sans-serif;padding:24px">
           <h2>Family invitation accepted</h2>
-          <p>${session.user.name} has accepted your BP Padi family invitation.</p>
+          <p>${safeName} has accepted your BP Padi family invitation.</p>
           <p>They do not have access to your health information yet. Sign in to BP Padi to review and approve their access.</p>
         </div>
       `;

@@ -6,6 +6,11 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { COLORS } from '../theme';
+import { authClient } from '../lib/auth-client';
+import {
+  getExpoPushToken,
+  registerPushToken,
+} from '../lib/notifications';
 
 // ------------------------------------------
 // NOTIFICATION DISPLAY CONFIGURATION
@@ -25,16 +30,59 @@ if (Platform.OS !== 'web') {
 
 export default function RootLayout() {
   const router = useRouter();
+
   const lastHandledResponse = useRef<string | null>(null);
+  const registeredUserId = useRef<string | null>(null);
+
+  const session = authClient.useSession();
+  const userId = session.data?.user?.id ?? null;
+
+  // ------------------------------------------
+  // REGISTER DEVICE FOR PUSH NOTIFICATIONS
+  // ------------------------------------------
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+
+    if (!userId) {
+      registeredUserId.current = null;
+      return;
+    }
+
+    if (registeredUserId.current === userId) return;
+
+    let cancelled = false;
+
+    async function registerDevice() {
+      const token = await getExpoPushToken();
+
+      if (!token || cancelled) return;
+
+      const platform = Platform.OS;
+
+      if (platform !== 'ios' && platform !== 'android') return;
+
+      const registered = await registerPushToken(token, platform);
+
+      if (registered && !cancelled) {
+        registeredUserId.current = userId;
+        console.log('Push notification device registered.');
+      }
+    }
+
+    registerDevice();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
 
   // ------------------------------------------
   // HANDLE NOTIFICATION TAPS
   // ------------------------------------------
 
   useEffect(() => {
-    if (Platform.OS === 'web') {
-      return;
-    }
+    if (Platform.OS === 'web') return;
 
     const handleNotificationResponse = (
       response: Notifications.NotificationResponse,

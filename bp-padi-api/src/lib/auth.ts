@@ -22,6 +22,38 @@ export const pool = new Pool({
 
 const resend = new Resend(resendApiKey);
 
+// ------------------------------------------
+// FAMILY EMAIL SENDER
+// ------------------------------------------
+
+export async function sendFamilyEmail(
+  to: string,
+  subject: string,
+  html: string,
+  type: string,
+  idempotencyKey: string,
+): Promise<void> {
+  const { error } = await resend.emails.send(
+    {
+      from: emailFrom!,
+      to,
+      subject,
+      html,
+      tags: [{ name: 'type', value: type }],
+    },
+    { idempotencyKey },
+  );
+
+  if (error) {
+    console.error('Family email failed:', error);
+    throw new Error('Could not send family email');
+  }
+}
+
+// ------------------------------------------
+// BETTER AUTH
+// ------------------------------------------
+
 export const auth = betterAuth({
   appName: 'BP-Padi',
 

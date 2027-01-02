@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes, createHash } from 'crypto';
 import { auth, pool, sendFamilyEmail } from '@/lib/auth';
+import { createNotification } from '@/lib/notifications';
 
 export const runtime = 'nodejs';
 

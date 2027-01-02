@@ -1,5 +1,7 @@
+
 import { NextRequest, NextResponse } from 'next/server';
 import { auth, pool } from '@/lib/auth';
+import { createNotification } from '@/lib/notifications';
 
 export const runtime = 'nodejs';
 
@@ -49,7 +51,7 @@ export async function PATCH(
          AND patient_id = $3
          AND status = ANY($4::text[])
          AND ($1 <> 'approved' OR expires_at > NOW())
-       RETURNING id, status`,
+       RETURNING id, status, family_member_id, invited_email`,
       [
         newStatus[action],
         id,
@@ -65,9 +67,46 @@ export async function PATCH(
       );
     }
 
+    const invitation = result.rows[0];
+
+    if (invitation.family_member_id) {
+      const messages: Record<string, { title: string; message: string }> = {
+        approved: {
+          title: 'Family access approved',
+          message: 'Your family access has been approved. You can now view the shared health information.',
+        },
+        rejected: {
+          title: 'Family access request declined',
+          message: 'Your request to access family health information was declined.',
+        },
+        revoked: {
+          title: 'Family access revoked',
+          message: 'Your access to the family health information has been revoked.',
+        },
+      };
+
+      const notification = messages[invitation.status];
+
+      if (notification) {
+        await createNotification({
+          userId: invitation.family_member_id,
+          title: notification.title,
+          message: notification.message,
+          type: 'family',
+          data: {
+            invitationId: invitation.id,
+            route: '/(tabs)/family',
+          },
+        });
+      }
+    }
+
     return NextResponse.json({
       message: `Invitation ${newStatus[action]} successfully.`,
-      invitation: result.rows[0],
+      invitation: {
+        id: invitation.id,
+        status: invitation.status,
+      },
     });
   } catch (error) {
     console.error('Family invitation update error:', error);

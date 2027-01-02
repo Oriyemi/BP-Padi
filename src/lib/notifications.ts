@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import { authClient } from './auth-client';
 
 const ANDROID_CHANNEL_ID = 'bp-padi-reminders';
 
@@ -105,7 +106,10 @@ export async function scheduleMedicationReminder(
     hour,
     minute,
     route: '/(tabs)',
-    data: { type: 'medication', medicationName },
+    data: {
+      type: 'medication',
+      medicationName,
+    },
   });
 }
 
@@ -119,7 +123,9 @@ export async function scheduleBloodPressureReminder(
     hour,
     minute,
     route: '/add-reading',
-    data: { type: 'blood_pressure' },
+    data: {
+      type: 'blood_pressure',
+    },
   });
 }
 
@@ -166,13 +172,20 @@ export async function getExpoPushToken(): Promise<string | null> {
       return null;
     }
 
-    const token = await Notifications.getExpoPushTokenAsync({ projectId });
+    const token = await Notifications.getExpoPushTokenAsync({
+      projectId,
+    });
+
     return token.data;
   } catch (error) {
     console.error('Could not get Expo push token:', error);
     return null;
   }
 }
+
+// ------------------------------------------
+// REGISTER PUSH TOKEN WITH BACKEND
+// ------------------------------------------
 
 export async function registerPushToken(
   token: string,
@@ -186,12 +199,15 @@ export async function registerPushToken(
       return false;
     }
 
+    const cookie = await authClient.getCookie();
+
     const response = await fetch(
       `${baseURL}/api/notifications/register`,
       {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          ...(cookie ? { Cookie: cookie } : {}),
         },
         credentials: 'include',
         body: JSON.stringify({ token, platform }),
@@ -207,6 +223,37 @@ export async function registerPushToken(
     return true;
   } catch (error) {
     console.error('Push token registration failed:', error);
+    return false;
+  }
+}
+
+export async function sendTestPushNotification(): Promise<boolean> {
+  try {
+    const baseURL = process.env.EXPO_PUBLIC_API_URL;
+    const cookie = await authClient.getCookie();
+
+    const response = await fetch(
+      `${baseURL}/api/notifications/test`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(cookie ? { Cookie: cookie } : {}),
+        },
+        credentials: 'include',
+      },
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Test notification failed.');
+    }
+
+    console.log('Push test result:', data);
+    return data.sent > 0;
+  } catch (error) {
+    console.error('Push test failed:', error);
     return false;
   }
 }
