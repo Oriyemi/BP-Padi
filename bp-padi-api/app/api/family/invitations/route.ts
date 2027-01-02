@@ -2,7 +2,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes, createHash } from 'crypto';
 import { auth, pool, sendFamilyEmail } from '@/lib/auth';
-import { createNotification } from '@/lib/notifications';
 
 export const runtime = 'nodejs';
 
@@ -13,7 +12,10 @@ export async function POST(request: NextRequest) {
     });
 
     if (!session?.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json(
+        { error: 'Unauthorized' },
+        { status: 401 },
+      );
     }
 
     const body = await request.json();
@@ -61,6 +63,7 @@ export async function POST(request: NextRequest) {
       [session.user.id, email, tokenHash, expiresAt],
     );
 
+    const invitationId = result.rows[0].id;
     const inviteBaseUrl = process.env.FAMILY_INVITE_URL;
 
     if (!inviteBaseUrl) {
@@ -68,7 +71,7 @@ export async function POST(request: NextRequest) {
         `UPDATE public.family_invitations
          SET status = 'expired', updated_at = NOW()
          WHERE id = $1`,
-        [result.rows[0].id],
+        [invitationId],
       );
 
       return NextResponse.json(
@@ -78,8 +81,10 @@ export async function POST(request: NextRequest) {
     }
 
     const inviteUrl = `${inviteBaseUrl}?token=${token}`;
-    const safeName = String(session.user.name ?? 'A BP Padi user')
-      .replace(/[&<>"']/g, '');
+
+    const safeName = String(
+      session.user.name ?? 'A BP Padi user',
+    ).replace(/[&<>"']/g, '');
 
     const html = `
       <div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#243044">
@@ -96,27 +101,13 @@ export async function POST(request: NextRequest) {
       </div>
     `;
 
-    const sent = await sendFamilyEmail(
+    await sendFamilyEmail(
       email,
       'You have been invited to BP Padi',
       html,
       'family_invitation',
-      `family-invitation-${result.rows[0].id}`,
+      `family-invitation-${invitationId}`,
     );
-
-    if (!sent) {
-      await pool.query(
-        `UPDATE public.family_invitations
-         SET status = 'expired', updated_at = NOW()
-         WHERE id = $1`,
-        [result.rows[0].id],
-      );
-
-      return NextResponse.json(
-        { error: 'Invitation email could not be sent. Please try again.' },
-        { status: 502 },
-      );
-    }
 
     return NextResponse.json(
       { message: 'Family invitation sent successfully.' },
@@ -139,7 +130,10 @@ export async function GET(request: NextRequest) {
     });
 
     if (!session?.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json(
+        { error: 'Unauthorized' },
+        { status: 401 },
+      );
     }
 
     await pool.query(
@@ -169,7 +163,9 @@ export async function GET(request: NextRequest) {
       [session.user.id],
     );
 
-    return NextResponse.json({ invitations: result.rows });
+    return NextResponse.json({
+      invitations: result.rows,
+    });
   } catch (error) {
     console.error('Get family invitations error:', error);
 
